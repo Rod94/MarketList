@@ -31,7 +31,8 @@ class ShoppingListsScreen extends StatelessWidget {
       );
       if (created == true && context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Lista criada.')));
+          ..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text('Lista criada.')));
       }
     } finally {
       viewModel.clearDraft();
@@ -61,17 +62,19 @@ class ShoppingListsScreen extends StatelessWidget {
     );
     if (confirmed != true || !context.mounted) return;
     final removed = await viewModel.removeList(list.id);
-    if (!context.mounted) return;
+    if (!context.mounted || viewModel.lastDeleteIgnored) return;
     final message =
         viewModel.deleteError ??
         (removed ? 'Lista excluída.' : 'Esta lista não está mais disponível.');
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<ShoppingListsViewModel>();
+    final labels = MaterialLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Minhas listas'),
@@ -100,7 +103,7 @@ class ShoppingListsScreen extends StatelessWidget {
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const ScaffoldScreen()),
             ),
-            icon: const Icon(Icons.contrast),
+            icon: const Icon(Icons.palette_outlined),
           ),
         ],
       ),
@@ -153,7 +156,6 @@ class ShoppingListsScreen extends StatelessWidget {
                       itemBuilder: (context, index) {
                         final list = viewModel.lists[index];
                         final local = list.createdAt.toLocal();
-                        final labels = MaterialLocalizations.of(context);
                         final date = labels.formatCompactDate(local);
                         final time = labels.formatTimeOfDay(
                           TimeOfDay.fromDateTime(local),
@@ -218,7 +220,7 @@ class ShoppingListsScreen extends StatelessWidget {
             onPressed: viewModel.canEditLists
                 ? () => _createList(context)
                 : null,
-            icon: const Icon(Icons.add),
+            icon: const Icon(Icons.playlist_add),
             label: const Text('Nova lista'),
           ),
         ),

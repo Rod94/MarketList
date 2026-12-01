@@ -597,10 +597,18 @@ final class SqliteShoppingRepository implements ShoppingRepository {
 
   @override
   Future<List<HistoryProductMatch>> searchHistoryProducts(String name) async {
-    final term = name.trim().toLowerCase();
+    final term = _normalizeSearchText(name.trim());
     if (term.isEmpty) return const [];
 
     final db = await _database.open();
+    final safeToken = _nonAccentableSearchToken(term);
+    final whereClause = safeToken == null
+        ? 'WHERE l.status = ? AND i.removed_at_utc IS NULL'
+        : r"WHERE l.status = ? AND i.removed_at_utc IS NULL AND i.name LIKE ? ESCAPE '\'";
+    final args = <Object?>[
+      ShoppingListStatus.finalized.name,
+      if (safeToken != null) '%${_escapeLike(safeToken)}%',
+    ];
     final rows = await db.rawQuery(
       '''
       SELECT e.*, l.id AS list_id, l.name AS list_name, l.finalized_at_utc,
@@ -608,17 +616,17 @@ final class SqliteShoppingRepository implements ShoppingRepository {
       FROM shopping_lists l
       JOIN shopping_items i ON i.shopping_list_id = l.id
       JOIN purchase_entries e ON e.shopping_item_id = i.id
-      WHERE l.status = ? AND i.removed_at_utc IS NULL
+      $whereClause
       ORDER BY e.id
     ''',
-      [ShoppingListStatus.finalized.name],
+      args,
     );
 
     final groups =
         <String, ({Map<String, Object?> row, List<PurchaseEntry> entries})>{};
     for (final row in rows) {
-      // Dart trata letras como É/é e compara % e _ como texto literal.
-      if (!(row['product_name'] as String).toLowerCase().contains(term)) {
+      // Normaliza acentos/maiúsculas e trata % e _ como texto literal.
+      if (!_normalizeSearchText(row['product_name'] as String).contains(term)) {
         continue;
       }
       final itemId = row['shopping_item_id'] as String;
@@ -642,6 +650,47 @@ final class SqliteShoppingRepository implements ShoppingRepository {
     ]..sort(HistoryProductMatch.compareByNewest);
     return List.unmodifiable(results);
   }
+
+  // Caracteres ASCII que não possuem variantes acentuadas em português/latim,
+  // seguros para pré-filtrar via LIKE no SQLite sem falsos negativos.
+  static final _nonAccentableRunPattern = RegExp(r'[bdfghjklmpqrstvwxz0-9%_\- ]+');
+
+  static String? _nonAccentableSearchToken(String normalizedTerm) {
+    String? best;
+    for (final match in _nonAccentableRunPattern.allMatches(normalizedTerm)) {
+      final token = match.group(0)!.trim();
+      if (token.isEmpty) continue;
+      if (best == null || token.length > best.length) best = token;
+    }
+    return best;
+  }
+
+  static String _normalizeSearchText(String text) {
+    final lower = text.toLowerCase();
+    final buffer = StringBuffer();
+    for (var i = 0; i < lower.length; i++) {
+      final code = lower.codeUnitAt(i);
+      if (code >= 0x0300 && code <= 0x036F) continue;
+      final ch = lower[i];
+      buffer.write(switch (ch) {
+        'á' || 'à' || 'â' || 'ã' || 'ä' || 'å' => 'a',
+        'é' || 'è' || 'ê' || 'ë' => 'e',
+        'í' || 'ì' || 'î' || 'ï' => 'i',
+        'ó' || 'ò' || 'ô' || 'õ' || 'ö' => 'o',
+        'ú' || 'ù' || 'û' || 'ü' => 'u',
+        'ç' => 'c',
+        'ñ' => 'n',
+        'ý' || 'ÿ' => 'y',
+        _ => ch,
+      });
+    }
+    return buffer.toString();
+  }
+
+  static String _escapeLike(String value) => value
+      .replaceAll(r'\', r'\\')
+      .replaceAll('%', r'\%')
+      .replaceAll('_', r'\_');
 
   @override
   Future<bool> removeActiveList(String id) async {

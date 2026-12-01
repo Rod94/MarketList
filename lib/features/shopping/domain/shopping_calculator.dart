@@ -84,18 +84,20 @@ ShoppingCalculation calculateShoppingList({
 
 ItemPurchaseSummary _summarize(ShoppingItem item, List<PurchaseEntry> entries) {
   final subtotal = checkedMoneySum(entries.map((entry) => entry.subtotalCents));
-  var units = BigInt.zero;
+  var knownQuantity = 0;
   var hasDirect = false;
   for (final entry in entries) {
     hasDirect = hasDirect || entry.isDirect;
-    units += BigInt.from(entry.quantity ?? 0);
+    final quantity = entry.quantity;
+    if (quantity != null) {
+      if (quantity > maxMoneyCents - knownQuantity) {
+        throw RangeError(
+          'A quantidade acumulada não cabe em um inteiro de 64 bits.',
+        );
+      }
+      knownQuantity += quantity;
+    }
   }
-  if (units > BigInt.from(maxMoneyCents)) {
-    throw RangeError(
-      'A quantidade acumulada não cabe em um inteiro de 64 bits.',
-    );
-  }
-  final knownQuantity = units.toInt();
   final planned = item.plannedQuantity;
   final ItemPurchaseStatus status;
   if (item.removedAt != null) {

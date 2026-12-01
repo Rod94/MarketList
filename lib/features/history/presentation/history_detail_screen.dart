@@ -88,8 +88,10 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Detalhes da compra')),
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_exporting,
+    child: Scaffold(
+      appBar: AppBar(title: const Text('Detalhes da compra')),
     body: SafeArea(
       child: FutureBuilder<ShoppingSnapshot>(
         future: _detail,
@@ -170,7 +172,7 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
                   const SizedBox(height: AppSpacing.small),
                   OutlinedButton.icon(
                     onPressed: _exporting ? null : () => _export(detail),
-                    icon: const Icon(Icons.file_download_outlined),
+                    icon: const Icon(Icons.table_view_outlined),
                     label: Text(
                       _exporting ? 'Exportando…' : 'Exportar planilha',
                     ),
@@ -187,6 +189,7 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
         },
       ),
     ),
+  ),
   );
 }
 

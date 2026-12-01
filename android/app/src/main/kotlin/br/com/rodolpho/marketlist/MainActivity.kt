@@ -31,10 +31,7 @@ class MainActivity : FlutterActivity() {
                     try {
                         when (call.method) {
                             "save" -> saveSpreadsheet(name, bytes, result)
-                            "share" -> {
-                                shareSpreadsheet(name, bytes)
-                                result.success(true)
-                            }
+                            "share" -> shareSpreadsheet(name, bytes, result)
                             else -> result.notImplemented()
                         }
                     } catch (error: Exception) {
@@ -98,26 +95,51 @@ class MainActivity : FlutterActivity() {
         }.start()
     }
 
-    private fun shareSpreadsheet(name: String, bytes: ByteArray) {
-        val root = File(cacheDir, "history-exports")
-        val expiration = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
-        root.listFiles()?.filter { it.lastModified() < expiration }?.forEach { it.deleteRecursively() }
-        val folder = File(root, UUID.randomUUID().toString())
-        try {
-            if (!folder.mkdirs()) throw IOException("Cache indisponível.")
-            val file = File(folder, name).apply { writeBytes(bytes) }
-            val uri = FileProvider.getUriForFile(this, "$packageName.history_exports", file)
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = XLSX_MIME_TYPE
-                putExtra(Intent.EXTRA_STREAM, uri)
-                clipData = ClipData.newRawUri(name, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    private fun shareSpreadsheet(name: String, bytes: ByteArray, result: MethodChannel.Result) {
+        Thread {
+            val root = File(cacheDir, "history-exports")
+            val expiration = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+            root.listFiles()?.filter { it.lastModified() < expiration }?.forEach { it.deleteRecursively() }
+            val folder = File(root, UUID.randomUUID().toString())
+            val outcome = runCatching {
+                if (!folder.mkdirs()) throw IOException("Cache indisponível.")
+                val file = File(folder, name).apply { writeBytes(bytes) }
+                FileProvider.getUriForFile(this, "$packageName.history_exports", file)
             }
-            startActivity(Intent.createChooser(intent, null))
-        } catch (error: Exception) {
-            folder.deleteRecursively()
-            throw error
+            val error = outcome.exceptionOrNull()
+            if (error != null) {
+                folder.deleteRecursively()
+                runOnUiThread {
+                    result.error("export_failed", error.message, null)
+                }
+                return@Thread
+            }
+            val uri = outcome.getOrThrow()
+            runOnUiThread {
+                try {
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = XLSX_MIME_TYPE
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        clipData = ClipData.newRawUri(name, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(Intent.createChooser(intent, null))
+                    result.success(true)
+                } catch (launchError: Exception) {
+                    folder.deleteRecursively()
+                    result.error("export_failed", launchError.message, null)
+                }
+            }
+        }.start()
+    }
+
+    override fun onDestroy() {
+        val save = pendingSave
+        pendingSave = null
+        if (save != null) {
+            runCatching { save.result.success(false) }
         }
+        super.onDestroy()
     }
 
     companion object {

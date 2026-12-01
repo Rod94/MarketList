@@ -1,7 +1,9 @@
+final _quantityPattern = RegExp(r'^\d+$');
+
 int? parsePlannedQuantity(String input) {
   final value = input.trim();
   if (value.isEmpty) return null;
-  final quantity = RegExp(r'^\d+$').hasMatch(value)
+  final quantity = _quantityPattern.hasMatch(value)
       ? int.tryParse(value)
       : null;
   if (quantity == null || quantity <= 0) {

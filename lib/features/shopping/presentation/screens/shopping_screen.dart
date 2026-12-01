@@ -23,6 +23,56 @@ class ShoppingScreen extends StatefulWidget {
 class _ShoppingScreenState extends State<ShoppingScreen> {
   bool _onlyToBuy = false;
   bool _checkoutOpen = false;
+  bool _searching = false;
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _searchFocusNode.dispose();
+    super.dispose();
+  }
+
+  void _openSearch() {
+    setState(() => _searching = true);
+    _searchFocusNode.requestFocus();
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() => _searchQuery = '');
+    _searchFocusNode.requestFocus();
+  }
+
+  void _closeSearch() {
+    _searchController.clear();
+    _searchFocusNode.unfocus();
+    setState(() {
+      _searching = false;
+      _searchQuery = '';
+    });
+  }
+
+  static String _normalizeForSearch(String value) {
+    final lower = value.toLowerCase();
+    final buffer = StringBuffer();
+    for (var i = 0; i < lower.length; i++) {
+      final char = lower[i];
+      buffer.write(switch (char) {
+        'á' || 'à' || 'â' || 'ã' || 'ä' => 'a',
+        'é' || 'è' || 'ê' || 'ë' => 'e',
+        'í' || 'ì' || 'î' || 'ï' => 'i',
+        'ó' || 'ò' || 'ô' || 'õ' || 'ö' => 'o',
+        'ú' || 'ù' || 'û' || 'ü' => 'u',
+        'ç' => 'c',
+        'ñ' => 'n',
+        _ => char,
+      });
+    }
+    return buffer.toString();
+  }
 
   Future<void> _openCheckout() async {
     final model = context.read<ShoppingItemsViewModel>();
@@ -62,7 +112,8 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
     );
     if (saved == true && context.mounted) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Orçamento salvo.')));
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Orçamento salvo.')));
     }
   }
 
@@ -85,7 +136,8 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
       );
       if (saved == ItemFormResult.saved && context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Produto salvo.')));
+          ..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text('Produto salvo.')));
       }
     } finally {
       model.clearDraft();
@@ -114,48 +166,132 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final model = context.watch<ShoppingItemsViewModel>();
-    final allItems = [
-      for (final summary
-          in model.calculation?.items ?? const <ItemPurchaseSummary>[])
-        if (summary.status != ItemPurchaseStatus.removed) summary,
-    ];
-    final itemsToBuy = allItems
-        .where((summary) => summary.status != ItemPurchaseStatus.purchased)
-        .toList();
+    final model = context.read<ShoppingItemsViewModel>();
+    return Selector<
+      ShoppingItemsViewModel,
+      (
+        Object,
+        ShoppingCalculation?,
+        bool,
+        bool,
+        bool,
+        bool,
+        bool,
+        String?,
+        bool,
+      )
+    >(
+      selector: (_, vm) => (
+        vm.shoppingList,
+        vm.calculation,
+        vm.isLoading,
+        vm.isSaving,
+        vm.hasLoaded,
+        vm.readOnly,
+        vm.isNotFound,
+        vm.loadError,
+        vm.hasRemovalToUndo,
+      ),
+      builder: (context, _, _) => _buildContent(context, model),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, ShoppingItemsViewModel model) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final bodyMedium = theme.textTheme.bodyMedium;
+    final textDirection = Directionality.of(context);
+    final allItems = model.activeItems;
+    final itemsToBuy = model.itemsToBuy;
     final filtering = _onlyToBuy && !model.readOnly;
-    final visibleItems = filtering ? itemsToBuy : allItems;
+    final baseItems = filtering ? itemsToBuy : allItems;
+    final trimmedQuery = _searchQuery.trim();
+    final normalizedQuery = _normalizeForSearch(trimmedQuery);
+    final visibleItems = normalizedQuery.isEmpty
+        ? baseItems
+        : baseItems
+              .where(
+                (summary) => _normalizeForSearch(
+                  summary.item.name,
+                ).contains(normalizedQuery),
+              )
+              .toList(growable: false);
     final screenWidth = MediaQuery.sizeOf(context).width;
     final textScaler = MediaQuery.textScalerOf(context);
     final compactAmounts = screenWidth < 360 || textScaler.scale(14) > 20;
     return PopScope(
-      canPop: !model.isSaving,
+      canPop: !model.isSaving && !_searching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _searching && !model.isSaving) {
+          _closeSearch();
+        }
+      },
       child: Scaffold(
         // The form sheet owns the keyboard inset; keep this route steady behind it.
         resizeToAvoidBottomInset: false,
         appBar: AppBar(
-          title: Text(model.shoppingList.name),
-          actions: [
-            if (!model.readOnly)
-              IconButton(
-                tooltip: 'Finalizar compra',
-                onPressed: model.canEdit ? _openCheckout : null,
-                icon: const Icon(Icons.fact_check_outlined),
-              ),
-            if (!model.readOnly)
-              IconButton(
-                tooltip: model.shoppingList.budgetCents == null
-                    ? 'Definir orçamento'
-                    : 'Editar orçamento',
-                onPressed: model.canEdit ? () => _editBudget(context) : null,
-                icon: const Icon(Icons.account_balance_wallet_outlined),
-              ),
-            IconButton(
-              tooltip: 'Atualizar produtos',
-              onPressed: model.isBusy ? null : model.load,
-              icon: const Icon(Icons.refresh),
-            ),
-          ],
+          leading: _searching
+              ? IconButton(
+                  key: const ValueKey('shopping-search-close'),
+                  tooltip: 'Fechar busca',
+                  onPressed: _closeSearch,
+                  icon: const Icon(Icons.arrow_back),
+                )
+              : null,
+          title: _searching
+              ? TextField(
+                  key: const ValueKey('shopping-search-input'),
+                  controller: _searchController,
+                  focusNode: _searchFocusNode,
+                  autofocus: true,
+                  textInputAction: TextInputAction.search,
+                  decoration: const InputDecoration(
+                    hintText: 'Buscar produto…',
+                    border: InputBorder.none,
+                  ),
+                  onChanged: (value) => setState(() => _searchQuery = value),
+                )
+              : Text(model.shoppingList.name),
+          actions: _searching
+              ? [
+                  if (_searchQuery.isNotEmpty)
+                    IconButton(
+                      key: const ValueKey('shopping-search-clear'),
+                      tooltip: 'Limpar busca',
+                      onPressed: _clearSearch,
+                      icon: const Icon(Icons.close),
+                    ),
+                ]
+              : [
+                  if (model.hasLoaded && !model.isNotFound)
+                    IconButton(
+                      key: const ValueKey('shopping-search-toggle'),
+                      tooltip: 'Buscar na lista',
+                      onPressed: _openSearch,
+                      icon: const Icon(Icons.search),
+                    ),
+                  if (!model.readOnly)
+                    IconButton(
+                      tooltip: 'Finalizar compra',
+                      onPressed: model.canEdit ? _openCheckout : null,
+                      icon: const Icon(Icons.shopping_cart_checkout),
+                    ),
+                  if (!model.readOnly)
+                    IconButton(
+                      tooltip: model.shoppingList.budgetCents == null
+                          ? 'Definir orçamento'
+                          : 'Editar orçamento',
+                      onPressed: model.canEdit
+                          ? () => _editBudget(context)
+                          : null,
+                      icon: const Icon(Icons.account_balance_wallet_outlined),
+                    ),
+                  IconButton(
+                    tooltip: 'Atualizar produtos',
+                    onPressed: model.isBusy ? null : model.load,
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ],
         ),
         body: SafeArea(
           bottom: false,
@@ -165,7 +301,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                 const LinearProgressIndicator(
                   semanticsLabel: 'Carregando produtos',
                 ),
-              if (model.readOnly)
+              if (model.readOnly && !model.isNotFound)
                 Padding(
                   padding: const EdgeInsets.all(AppSpacing.medium),
                   child: Column(
@@ -191,10 +327,11 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                         liveRegion: true,
                         child: Text(model.loadError!),
                       ),
-                      TextButton(
-                        onPressed: model.isBusy ? null : model.load,
-                        child: const Text('Tentar novamente'),
-                      ),
+                      if (!model.isNotFound)
+                        TextButton(
+                          onPressed: model.isBusy ? null : model.load,
+                          child: const Text('Tentar novamente'),
+                        ),
                     ],
                   ),
                 ),
@@ -213,7 +350,9 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                           showCount: !compactAmounts,
                         ),
                         selected: !_onlyToBuy,
-                        onSelected: (_) => setState(() => _onlyToBuy = false),
+                        onSelected: (_) {
+                          if (_onlyToBuy) setState(() => _onlyToBuy = false);
+                        },
                       ),
                       ChoiceChip(
                         label: _filterLabel(
@@ -222,7 +361,9 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                           showCount: !compactAmounts,
                         ),
                         selected: _onlyToBuy,
-                        onSelected: (_) => setState(() => _onlyToBuy = true),
+                        onSelected: (_) {
+                          if (!_onlyToBuy) setState(() => _onlyToBuy = true);
+                        },
                       ),
                     ],
                   ),
@@ -230,33 +371,44 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
               Expanded(
                 child: visibleItems.isEmpty
                     ? Center(
-                        child: Text(
-                          model.isLoading
-                              ? 'Carregando produtos…'
-                              : model.hasLoaded && model.loadError == null
-                              ? filtering
-                                    ? 'Nenhum produto a comprar.'
-                                    : 'Nenhum produto nesta lista.'
-                              : '',
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.medium),
+                          child: Text(
+                            model.isLoading
+                                ? 'Carregando produtos…'
+                                : model.hasLoaded && model.loadError == null
+                                ? normalizedQuery.isNotEmpty
+                                      ? 'Nenhum produto encontrado para "$trimmedQuery".'
+                                      : filtering
+                                      ? 'Nenhum produto a comprar.'
+                                      : 'Nenhum produto nesta lista.'
+                                : '',
+                            textAlign: TextAlign.center,
+                          ),
                         ),
                       )
                     : ListView.separated(
+                        padding: EdgeInsets.only(
+                          bottom: _searching
+                              ? MediaQuery.viewInsetsOf(context).bottom
+                              : 0,
+                        ),
                         itemCount: visibleItems.length,
                         separatorBuilder: (_, _) => const Divider(height: 1),
                         itemBuilder: (context, index) {
                           final summary = visibleItems[index];
                           final item = summary.item;
                           final statusIcon = switch (summary.status) {
-                            ItemPurchaseStatus.pending => Icons.circle_outlined,
-                            ItemPurchaseStatus.partial => Icons.timelapse,
-                            ItemPurchaseStatus.purchased =>
-                              Icons.check_circle_outline,
+                            ItemPurchaseStatus.pending =>
+                              Icons.shopping_cart_outlined,
+                            ItemPurchaseStatus.partial =>
+                              Icons.incomplete_circle,
+                            ItemPurchaseStatus.purchased => Icons.check_circle,
                             ItemPurchaseStatus.quantityUnconfirmed =>
-                              Icons.help_outline,
+                              Icons.warning_amber_rounded,
                             ItemPurchaseStatus.removed =>
                               Icons.remove_circle_outline,
                           };
-                          final colors = Theme.of(context).colorScheme;
                           final statusColor = switch (summary.status) {
                             ItemPurchaseStatus.purchased => colors.primary,
                             ItemPurchaseStatus.partial => colors.secondary,
@@ -269,17 +421,16 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                               : formatMoneyCents(summary.subtotalCents);
                           final subtotalBelow =
                               compactAmounts ||
-                              TextPainter.computeWidth(
-                                    text: TextSpan(
-                                      text: subtotal,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium,
-                                    ),
-                                    textDirection: Directionality.of(context),
-                                    textScaler: textScaler,
-                                  ) >
-                                  screenWidth * .38;
+                              (subtotal.length > 10 &&
+                                  TextPainter.computeWidth(
+                                        text: TextSpan(
+                                          text: subtotal,
+                                          style: bodyMedium,
+                                        ),
+                                        textDirection: textDirection,
+                                        textScaler: textScaler,
+                                      ) >
+                                      screenWidth * .38);
                           return MergeSemantics(
                             child: ListTile(
                               key: ValueKey('item-${item.id}'),
@@ -381,7 +532,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                       onPressed: model.canEdit
                           ? () => _openForm(context)
                           : null,
-                      icon: const Icon(Icons.add),
+                      icon: const Icon(Icons.add_shopping_cart),
                       label: const Text('Adicionar produto'),
                     ),
                 ],

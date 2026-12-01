@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../app/theme/app_spacing.dart';
 import '../../../core/money/money.dart';
+import '../../../core/money/money_input_formatter.dart';
 import '../../shopping/domain/shopping_calculator.dart';
 import '../../shopping/presentation/list_budget_input.dart';
 import '../../shopping/presentation/purchase_status_text.dart';
@@ -33,8 +34,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final model = context.read<CheckoutViewModel>();
+    return Selector<CheckoutViewModel, (Object, bool, String?)>(
+      selector: (_, vm) => (vm.review, vm.isSaving, vm.saveError),
+      builder: (context, _, _) => _buildContent(context, model),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, CheckoutViewModel model) {
     final theme = Theme.of(context);
-    final model = context.watch<CheckoutViewModel>();
     final list = model.review.list;
     final calculation = model.review.calculation;
     final attention = calculation.itemsNeedingAttention.toList();
@@ -94,35 +102,58 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         ),
                     ],
                     const SizedBox(height: AppSpacing.large),
-                    TextField(
-                      key: const ValueKey('checkout-paid'),
-                      controller: _paidController,
-                      enabled: !model.isSaving,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
+                    Selector<CheckoutViewModel, (String?, int?, bool, bool)>(
+                      selector: (_, vm) => (
+                        vm.paidError,
+                        vm.differenceCents,
+                        vm.isSaving,
+                        vm.isUnavailable,
                       ),
-                      onChanged: model.setPaidInput,
-                      decoration: InputDecoration(
-                        labelText: 'Valor cobrado no caixa (opcional)',
-                        prefixText: 'R\$ ',
-                        errorText: model.paidError,
-                        errorMaxLines: 3,
-                      ),
+                      builder: (context, state, _) {
+                        final (paidError, difference, isSaving, isUnavailable) =
+                            state;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            TextField(
+                              key: const ValueKey('checkout-paid'),
+                              controller: _paidController,
+                              enabled: !isSaving && !isUnavailable,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              inputFormatters: const [
+                                DecimalDotToCommaFormatter(),
+                              ],
+                              onChanged: model.setPaidInput,
+                              decoration: InputDecoration(
+                                labelText: 'Valor cobrado no caixa (opcional)',
+                                prefixText: 'R\$ ',
+                                errorText: paidError,
+                                errorMaxLines: 3,
+                              ),
+                            ),
+                            if (difference != null)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  top: AppSpacing.small,
+                                ),
+                                child: Semantics(
+                                  liveRegion: true,
+                                  child: Text(switch (difference) {
+                                    > 0 =>
+                                      '${formatMoneyCents(difference)} a mais no caixa',
+                                    0 => 'Valores iguais',
+                                    _ =>
+                                      '${formatMoneyCents(-difference)} a menos no caixa',
+                                  }),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
                     ),
-                    if (model.differenceCents case final difference?)
-                      Padding(
-                        padding: const EdgeInsets.only(top: AppSpacing.small),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(switch (difference) {
-                            > 0 =>
-                              '${formatMoneyCents(difference)} a mais no caixa',
-                            0 => 'Valores iguais',
-                            _ =>
-                              '${formatMoneyCents(-difference)} a menos no caixa',
-                          }),
-                        ),
-                      ),
                     const SizedBox(height: AppSpacing.large),
                     const Text(
                       'Após confirmar, esta compra ficará somente para consulta.',
@@ -160,18 +191,24 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             : () => Navigator.of(context).pop(),
                         child: const Text('Voltar e revisar'),
                       ),
-                    FilledButton(
-                      key: const ValueKey('confirm-checkout'),
-                      onPressed: model.canConfirm
-                          ? () => _confirm(context, model)
-                          : null,
-                      child: Text(
-                        model.isSaving
-                            ? 'Finalizando…'
-                            : condensed
-                            ? 'Confirmar'
-                            : 'Confirmar finalização',
-                      ),
+                    Selector<CheckoutViewModel, (bool, bool)>(
+                      selector: (_, vm) => (vm.canConfirm, vm.isSaving),
+                      builder: (context, state, _) {
+                        final (canConfirm, isSaving) = state;
+                        return FilledButton(
+                          key: const ValueKey('confirm-checkout'),
+                          onPressed: canConfirm
+                              ? () => _confirm(context, model)
+                              : null,
+                          child: Text(
+                            isSaving
+                                ? 'Finalizando…'
+                                : condensed
+                                ? 'Confirmar'
+                                : 'Confirmar finalização',
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),

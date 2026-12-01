@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/money/money_input_formatter.dart';
 import '../list_budget_input.dart';
 import '../view_models/shopping_items_view_model.dart';
 
@@ -59,6 +60,7 @@ class _EditBudgetDialogState extends State<EditBudgetDialog> {
           autofocus: true,
           enabled: !model.isSaving,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: const [DecimalDotToCommaFormatter()],
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _save(),
           onChanged: (_) {

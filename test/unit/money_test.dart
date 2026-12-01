@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:market_list/core/money/money.dart';
+import 'package:market_list/core/money/money_input_formatter.dart';
 
 void main() {
   test('F3-01: converte vírgula e centavos sem ponto flutuante', () {
@@ -76,5 +77,16 @@ void main() {
     expect(() => checkedMoneyProduct(0, 100), throwsArgumentError);
     expect(() => checkedMoneyProduct(-1, 100), throwsArgumentError);
     expect(() => checkedMoneyProduct(1, -1), throwsRangeError);
+  });
+  test('DecimalDotToCommaFormatter converte ponto decimal único em vírgula', () {
+    const formatter = DecimalDotToCommaFormatter();
+    TextEditingValue apply(String text) => formatter.formatEditUpdate(
+      TextEditingValue.empty,
+      TextEditingValue(text: text),
+    );
+    expect(apply('4.50').text, '4,50');
+    expect(apply('250,00').text, '250,00');
+    expect(apply('1.000,00').text, '1.000,00');
+    expect(apply('1.2.3').text, '1.2.3');
   });
 }

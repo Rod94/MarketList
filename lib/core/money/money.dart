@@ -1,10 +1,11 @@
 const maxMoneyCents = 9223372036854775807;
-final _maxMoney = BigInt.from(maxMoneyCents);
+const _minInt64 = -9223372036854775808;
+final _moneyPattern = RegExp(r'^\d+(?:,\d{1,2})?$');
 
 int? parseMoneyCents(String input) {
   final text = input.trim();
   if (text.isEmpty) return null;
-  if (!RegExp(r'^\d+(?:,\d{1,2})?$').hasMatch(text)) {
+  if (!_moneyPattern.hasMatch(text)) {
     throw const FormatException('Use um valor como 250,00, sem pontos.');
   }
   final parts = text.split(',');
@@ -17,11 +18,13 @@ int? parseMoneyCents(String input) {
 }
 
 String formatMoneyCents(int cents) {
-  // abs() de int64 mínimo pode continuar negativo; BigInt evita esse overflow.
-  final amount = BigInt.from(cents).abs();
-  final whole = amount ~/ BigInt.from(100);
-  final fraction = (amount % BigInt.from(100)).toString().padLeft(2, '0');
-  return '${cents < 0 ? '-' : ''}R\$ $whole,$fraction';
+  // abs() de int64 mínimo pode continuar negativo; tratar esse único extremo evita BigInt.
+  if (cents == _minInt64) return '-R\$ 92233720368547758,08';
+  final negative = cents < 0;
+  final amount = negative ? -cents : cents;
+  final whole = amount ~/ 100;
+  final fraction = (amount % 100).toString().padLeft(2, '0');
+  return '${negative ? '-' : ''}R\$ $whole,$fraction';
 }
 
 void validateMoneyCents(int cents) {
@@ -33,12 +36,17 @@ void validateMoneyCents(int cents) {
 }
 
 int checkedMoneySum(Iterable<int> values) {
-  var total = BigInt.zero;
+  var total = 0;
   for (final value in values) {
     validateMoneyCents(value);
-    total += BigInt.from(value);
+    if (value > maxMoneyCents - total) {
+      throw RangeError(
+        'O resultado é grande demais para ser armazenado em centavos.',
+      );
+    }
+    total += value;
   }
-  return _toMoneyCents(total);
+  return total;
 }
 
 int checkedMoneyProduct(int quantity, int unitPriceCents) {
@@ -50,14 +58,11 @@ int checkedMoneyProduct(int quantity, int unitPriceCents) {
     );
   }
   validateMoneyCents(unitPriceCents);
-  return _toMoneyCents(BigInt.from(quantity) * BigInt.from(unitPriceCents));
-}
-
-int _toMoneyCents(BigInt value) {
-  if (value < BigInt.zero || value > _maxMoney) {
+  if (unitPriceCents == 0) return 0;
+  if (quantity > maxMoneyCents ~/ unitPriceCents) {
     throw RangeError(
       'O resultado é grande demais para ser armazenado em centavos.',
     );
   }
-  return value.toInt();
+  return quantity * unitPriceCents;
 }

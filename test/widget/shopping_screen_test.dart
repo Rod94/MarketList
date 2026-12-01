@@ -141,10 +141,10 @@ void main() {
     await open(tester);
 
     for (final (index, (label, icon)) in [
-      ('Pendente · Planejado: 5', Icons.circle_outlined),
-      ('Parcial · 3 de 5', Icons.timelapse),
-      ('Comprado · 5 unidade(s)', Icons.check_circle_outline),
-      ('Quantidade não confirmada · Planejado: 5', Icons.help_outline),
+      ('Pendente · Planejado: 5', Icons.shopping_cart_outlined),
+      ('Parcial · 3 de 5', Icons.incomplete_circle),
+      ('Comprado · 5 unidade(s)', Icons.check_circle),
+      ('Quantidade não confirmada · Planejado: 5', Icons.warning_amber_rounded),
     ].indexed) {
       final row = find.byKey(ValueKey('item-status-$index'));
       expect(
@@ -732,5 +732,106 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.tap(find.byKey(const ValueKey('cancel-item')));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('prioriza itens sem valor no topo e coloca itens com valor embaixo', (
+    tester,
+  ) async {
+    repository.items.addAll([
+      ShoppingItem(
+        id: 'p1',
+        shoppingListId: list.id,
+        name: 'Leite',
+        origin: ShoppingItemOrigin.planned,
+        sortOrder: 0,
+        plannedQuantity: 2,
+      ),
+      ShoppingItem(
+        id: 'p2',
+        shoppingListId: list.id,
+        name: 'Arroz',
+        origin: ShoppingItemOrigin.planned,
+        sortOrder: 1,
+      ),
+      ShoppingItem(
+        id: 'p3',
+        shoppingListId: list.id,
+        name: 'Feijão',
+        origin: ShoppingItemOrigin.planned,
+        sortOrder: 2,
+        plannedQuantity: 3,
+      ),
+      ShoppingItem(
+        id: 'p4',
+        shoppingListId: list.id,
+        name: 'Café',
+        origin: ShoppingItemOrigin.planned,
+        sortOrder: 3,
+      ),
+    ]);
+    repository.entries.addAll([
+      PurchaseEntry(
+        id: 'e1',
+        shoppingItemId: 'p1',
+        quantity: 2,
+        unitPriceCents: 500,
+      ),
+      PurchaseEntry(
+        id: 'e2',
+        shoppingItemId: 'p3',
+        quantity: 1,
+        unitPriceCents: 800,
+      ),
+    ]);
+
+    await open(tester);
+
+    // Sem valor (Arroz, Café) devem vir antes dos com valor (Leite, Feijão parcial).
+    final positions = [
+      for (final name in ['Arroz', 'Café', 'Leite', 'Feijão'])
+        tester.getTopLeft(find.text(name)).dy,
+    ];
+    expect(positions, orderedEquals([...positions]..sort()));
+    expect(positions.toSet(), hasLength(4));
+  });
+
+  testWidgets('lupa abre busca na lista com filtro sem acento e limpeza', (
+    tester,
+  ) async {
+    seedPurchaseStatuses();
+    await open(tester);
+
+    await tester.tap(find.byKey(const ValueKey('shopping-search-toggle')));
+    await tester.pumpAndSettle();
+
+    final input = find.byKey(const ValueKey('shopping-search-input'));
+    expect(input, findsOneWidget);
+
+    // Busca sem acento encontra "Feijão"
+    await tester.enterText(input, 'feijao');
+    await tester.pumpAndSettle();
+    expect(find.text('Feijão'), findsOneWidget);
+    expect(find.text('Arroz'), findsNothing);
+    expect(find.text('Leite'), findsNothing);
+
+    // Busca sem resultado exibe mensagem específica
+    await tester.enterText(input, 'chocolate');
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Nenhum produto encontrado para "chocolate".'),
+      findsOneWidget,
+    );
+
+    // Limpar restaura todos os itens
+    await tester.tap(find.byKey(const ValueKey('shopping-search-clear')));
+    await tester.pumpAndSettle();
+    expect(find.text('Arroz'), findsOneWidget);
+    expect(find.text('Feijão'), findsOneWidget);
+
+    // Fechar busca volta para a barra padrão
+    await tester.tap(find.byKey(const ValueKey('shopping-search-close')));
+    await tester.pumpAndSettle();
+    expect(input, findsNothing);
+    expect(find.text('Compra teste'), findsOneWidget);
   });
 }

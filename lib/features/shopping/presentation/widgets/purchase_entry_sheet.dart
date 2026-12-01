@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../core/money/money.dart';
+import '../../../../core/money/money_input_formatter.dart';
 import '../view_models/shopping_items_view_model.dart';
 
 class PurchaseEntrySheet extends StatefulWidget {
@@ -38,8 +39,23 @@ class _PurchaseEntrySheetState extends State<PurchaseEntrySheet> {
 
   @override
   Widget build(BuildContext context) {
-    final model = context.watch<ShoppingItemsViewModel>();
-    final preview = model.purchasePreviewCents;
+    final model = context.read<ShoppingItemsViewModel>();
+    return Selector<
+      ShoppingItemsViewModel,
+      (Object?, bool, bool, String?, String?)
+    >(
+      selector: (_, vm) => (
+        vm.editingPurchase,
+        vm.isSaving,
+        vm.readOnly,
+        vm.purchaseQuantityError,
+        vm.purchaseError,
+      ),
+      builder: (context, _, _) => _buildContent(context, model),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, ShoppingItemsViewModel model) {
     return PopScope(
       canPop: !model.isSaving,
       child: SafeArea(
@@ -81,28 +97,49 @@ class _PurchaseEntrySheetState extends State<PurchaseEntrySheet> {
                         ),
                       ),
                       const SizedBox(height: AppSpacing.medium),
-                      TextField(
-                        key: const ValueKey('purchase-price'),
-                        controller: _price,
-                        enabled: !model.isSaving && !model.readOnly,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
+                      Selector<
+                        ShoppingItemsViewModel,
+                        (String, String?, bool, bool)
+                      >(
+                        selector: (_, vm) => (
+                          vm.purchasePriceLabel,
+                          vm.purchasePriceError,
+                          vm.isSaving,
+                          vm.readOnly,
                         ),
-                        textInputAction: TextInputAction.done,
-                        onChanged: model.setPurchasePrice,
-                        onSubmitted: (_) => _save(),
-                        decoration: InputDecoration(
-                          labelText: model.purchasePriceLabel,
-                          hintText: 'Ex.: 4,22',
-                          errorText: model.purchasePriceError,
-                          errorMaxLines: 4,
-                        ),
+                        builder: (context, state, _) {
+                          final (priceLabel, priceError, isSaving, readOnly) =
+                              state;
+                          return TextField(
+                            key: const ValueKey('purchase-price'),
+                            controller: _price,
+                            enabled: !isSaving && !readOnly,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            inputFormatters: const [
+                              DecimalDotToCommaFormatter(),
+                            ],
+                            textInputAction: TextInputAction.done,
+                            onChanged: model.setPurchasePrice,
+                            onSubmitted: (_) => _save(),
+                            decoration: InputDecoration(
+                              labelText: priceLabel,
+                              hintText: 'Ex.: 4,22',
+                              errorText: priceError,
+                              errorMaxLines: 4,
+                            ),
+                          );
+                        },
                       ),
                       const SizedBox(height: AppSpacing.medium),
-                      Text(
-                        preview == null
-                            ? 'A prévia aparece ao preencher um valor válido.'
-                            : 'Prévia do subtotal: ${formatMoneyCents(preview)}',
+                      Selector<ShoppingItemsViewModel, int?>(
+                        selector: (_, vm) => vm.purchasePreviewCents,
+                        builder: (context, preview, _) => Text(
+                          preview == null
+                              ? 'A prévia aparece ao preencher um valor válido.'
+                              : 'Prévia do subtotal: ${formatMoneyCents(preview)}',
+                        ),
                       ),
                       if (model.isSaving)
                         const LinearProgressIndicator(

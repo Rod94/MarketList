@@ -332,6 +332,10 @@ void main() {
       expect(result.listName, 'Compra');
       expect(result.finalizedAt, isNotNull);
       expect(result.productName, 'Café 100% puro');
+      expect(
+        (await repository.searchHistoryProducts('cafe')).single.itemId,
+        'soap',
+      );
       expect(result.entries.map((entry) => entry.unitPriceCents), [350, 420]);
       expect(() => result.entries.clear(), throwsUnsupportedError);
       expect(

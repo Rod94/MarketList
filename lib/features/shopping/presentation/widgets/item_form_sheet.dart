@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../core/money/money.dart';
+import '../../../../core/money/money_input_formatter.dart';
 import '../../domain/models/purchase_entry.dart';
 import '../purchase_status_text.dart';
 import '../view_models/shopping_items_view_model.dart';
@@ -20,6 +23,8 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
   late final TextEditingController _name;
   late final TextEditingController _quantity;
   late final TextEditingController _price;
+  String? _entryFeedback;
+  Timer? _feedbackTimer;
 
   @override
   void initState() {
@@ -32,10 +37,19 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
 
   @override
   void dispose() {
+    _feedbackTimer?.cancel();
     _name.dispose();
     _quantity.dispose();
     _price.dispose();
     super.dispose();
+  }
+
+  void _showEntryFeedback(String message) {
+    _feedbackTimer?.cancel();
+    setState(() => _entryFeedback = message);
+    _feedbackTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _entryFeedback = null);
+    });
   }
 
   Future<void> _save() async {
@@ -68,8 +82,7 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
         ),
       );
       if (saved == true && mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Entrada confirmada.')));
+        _showEntryFeedback('Entrada confirmada.');
       }
     } finally {
       model.clearPurchaseDraft();
@@ -81,14 +94,14 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
       entry,
     );
     if (removed && mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Entrada excluída.')));
+      _showEntryFeedback('Entrada excluída.');
     }
   }
 
   Widget _entries(ShoppingItemsViewModel model) {
     final summary = model.summaryFor(model.editingItem!.id);
     if (summary == null) return const SizedBox.shrink();
+    final canEditEntries = model.canEdit && !model.isEditingItemUnavailable;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -100,56 +113,57 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
         ),
         Text(purchaseStatusText(summary)),
         Text('Subtotal confirmado: ${formatMoneyCents(summary.subtotalCents)}'),
-        for (var index = 0; index < summary.entries.length; index++)
-          Builder(
-            builder: (context) {
-              final entry = summary.entries[index];
-              return ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  entry.isDirect
-                      ? 'Valor total: ${formatMoneyCents(entry.directAmountCents!)}'
-                      : '${entry.quantity} × ${formatMoneyCents(entry.unitPriceCents!)}',
+        for (final (index, entry) in summary.entries.indexed)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(
+              entry.isDirect
+                  ? 'Valor total: ${formatMoneyCents(entry.directAmountCents!)}'
+                  : '${entry.quantity} × ${formatMoneyCents(entry.unitPriceCents!)}',
+            ),
+            subtitle: Text(
+              'Subtotal: ${formatMoneyCents(entry.subtotalCents)}',
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'Editar preço ${index + 1}',
+                  onPressed: canEditEntries
+                      ? () => _openPurchase(entry)
+                      : null,
+                  icon: const Icon(Icons.edit_outlined),
                 ),
-                subtitle: Text(
-                  'Subtotal: ${formatMoneyCents(entry.subtotalCents)}',
+                IconButton(
+                  tooltip: 'Excluir preço ${index + 1}',
+                  onPressed: canEditEntries ? () => _removeEntry(entry) : null,
+                  icon: model.removingEntryId == entry.id
+                      ? const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.delete_outline),
                 ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: 'Editar preço ${index + 1}',
-                      onPressed: model.canEdit
-                          ? () => _openPurchase(entry)
-                          : null,
-                      icon: const Icon(Icons.edit_outlined),
-                    ),
-                    IconButton(
-                      tooltip: 'Excluir preço ${index + 1}',
-                      onPressed: model.canEdit
-                          ? () => _removeEntry(entry)
-                          : null,
-                      icon: model.removingEntryId == entry.id
-                          ? const SizedBox.square(
-                              dimension: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.delete_outline),
-                    ),
-                  ],
-                ),
-              );
-            },
+              ],
+            ),
           ),
         TextButton.icon(
-          onPressed: model.canEdit ? () => _openPurchase() : null,
-          icon: const Icon(Icons.add),
+          onPressed: canEditEntries ? () => _openPurchase() : null,
+          icon: const Icon(Icons.attach_money),
           label: Text(
             summary.entries.isEmpty
                 ? 'Registrar preço'
                 : 'Adicionar outro preço',
           ),
         ),
+        if (_entryFeedback != null)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              _entryFeedback!,
+              style: TextStyle(color: Theme.of(context).colorScheme.primary),
+            ),
+          ),
         if (model.purchaseError != null)
           Semantics(
             liveRegion: true,
@@ -166,6 +180,8 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
   Widget build(BuildContext context) {
     final model = context.watch<ShoppingItemsViewModel>();
     final adding = model.editingItem == null;
+    final locked =
+        model.isSaving || model.readOnly || model.isEditingItemUnavailable;
     final preview = adding ? model.quickPreviewCents : null;
     return PopScope(
       canPop: !model.isSaving,
@@ -196,7 +212,7 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
                         key: const ValueKey('item-name'),
                         controller: _name,
                         autofocus: model.editingItem == null,
-                        enabled: !model.isSaving && !model.readOnly,
+                        enabled: !locked,
                         textCapitalization: TextCapitalization.sentences,
                         textInputAction: TextInputAction.next,
                         onChanged: model.setDraftName,
@@ -211,7 +227,7 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
                       TextField(
                         key: const ValueKey('item-quantity'),
                         controller: _quantity,
-                        enabled: !model.isSaving && !model.readOnly,
+                        enabled: !locked,
                         keyboardType: TextInputType.number,
                         textInputAction: adding
                             ? TextInputAction.next
@@ -236,6 +252,9 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
+                          inputFormatters: const [
+                            DecimalDotToCommaFormatter(),
+                          ],
                           textInputAction: TextInputAction.done,
                           onChanged: model.setDraftPrice,
                           onSubmitted: (_) => _save(),
@@ -279,7 +298,7 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
               if (model.editingItem != null)
                 TextButton.icon(
                   key: const ValueKey('remove-item'),
-                  onPressed: model.isSaving || model.readOnly ? null : _remove,
+                  onPressed: locked ? null : _remove,
                   icon: const Icon(Icons.delete_outline),
                   label: Text(
                     model.isRemoving ? 'Removendo…' : 'Remover produto',
@@ -302,9 +321,7 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
                     Expanded(
                       child: FilledButton(
                         key: const ValueKey('save-item'),
-                        onPressed: model.isSaving || model.readOnly
-                            ? null
-                            : _save,
+                        onPressed: locked ? null : _save,
                         child: Text(
                           model.isSaving
                               ? 'Salvando…'

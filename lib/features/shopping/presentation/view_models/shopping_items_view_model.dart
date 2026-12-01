@@ -21,6 +21,10 @@ class ShoppingItemsViewModel extends ChangeNotifier {
   ShoppingList _shoppingList;
   ShoppingList get shoppingList => _shoppingList;
   List<ShoppingItem> _items = const [];
+  List<ShoppingItem> _visibleItems = const [];
+  List<ItemPurchaseSummary> _activeItems = const [];
+  List<ItemPurchaseSummary> _itemsToBuy = const [];
+  Map<String, ItemPurchaseSummary> _summaryById = const {};
   ShoppingCalculation? _calculation;
   String? _purchaseItemId;
   PurchaseEntry? _editingPurchase;
@@ -37,6 +41,8 @@ class ShoppingItemsViewModel extends ChangeNotifier {
   bool _hasLoaded = false;
   bool _disposed = false;
   bool _readOnly;
+  bool _notFound = false;
+  bool _editingItemUnavailable = false;
   ShoppingItem? _editingItem;
   String? _creationId;
   String _draftName = '';
@@ -52,14 +58,17 @@ class ShoppingItemsViewModel extends ChangeNotifier {
   Timer? _undoTimer;
 
   List<ShoppingItem> get items => _items;
-  List<ShoppingItem> get visibleItems =>
-      List.unmodifiable(_items.where((item) => item.removedAt == null));
+  List<ShoppingItem> get visibleItems => _visibleItems;
+  List<ItemPurchaseSummary> get activeItems => _activeItems;
+  List<ItemPurchaseSummary> get itemsToBuy => _itemsToBuy;
   bool get isLoading => _loading;
   bool get isSaving => _saving;
   bool get isRemoving => _removing;
   bool get isBusy => _loading || _saving;
   bool get hasLoaded => _hasLoaded;
   bool get readOnly => _readOnly;
+  bool get isNotFound => _notFound;
+  bool get isEditingItemUnavailable => _editingItemUnavailable;
   bool get isFinalized => shoppingList.status == ShoppingListStatus.finalized;
   bool get canEdit =>
       !_disposed && _hasLoaded && _loadError == null && !isBusy && !_readOnly;
@@ -107,13 +116,7 @@ class ShoppingItemsViewModel extends ChangeNotifier {
       ? 'Valor total (R\$)'
       : 'Preço unitário (R\$)';
 
-  ItemPurchaseSummary? summaryFor(String id) {
-    for (final summary
-        in _calculation?.items ?? const <ItemPurchaseSummary>[]) {
-      if (summary.item.id == id) return summary;
-    }
-    return null;
-  }
+  ItemPurchaseSummary? summaryFor(String id) => _summaryById[id];
 
   int? get purchasePreviewCents {
     try {
@@ -133,11 +136,19 @@ class ShoppingItemsViewModel extends ChangeNotifier {
     try {
       final loaded = await _repository.loadShoppingSnapshot(shoppingList.id);
       if (_disposed) return;
+      _notFound = false;
       _acceptSnapshot(loaded);
       _hasLoaded = true;
     } on ShoppingListNotFoundException {
       if (!_disposed) {
         _readOnly = true;
+        _notFound = true;
+        _calculation = null;
+        _items = const [];
+        _visibleItems = const [];
+        _activeItems = const [];
+        _itemsToBuy = const [];
+        _summaryById = const {};
         _loadError = 'Esta lista não está mais disponível.';
         _clearUndo();
       }
@@ -202,14 +213,22 @@ class ShoppingItemsViewModel extends ChangeNotifier {
     _saving = true;
     _notify();
     try {
-      _shoppingList = await _repository.updateListBudget(
+      final updated = await _repository.updateListBudget(
         shoppingList.id,
         budget,
       );
+      if (_disposed) return null;
+      _shoppingList = updated;
       return null;
     } on FinalizedShoppingListException {
       _readOnly = true;
+      _clearUndo();
       return 'A lista finalizada está disponível somente para consulta.';
+    } on ShoppingListNotFoundException {
+      _readOnly = true;
+      _notFound = true;
+      _clearUndo();
+      return 'Esta lista não está mais disponível.';
     } catch (_) {
       return 'Não foi possível salvar. O valor digitado foi mantido.';
     } finally {
@@ -240,15 +259,20 @@ class ShoppingItemsViewModel extends ChangeNotifier {
   void setDraftName(String value) {
     if (_disposed || _saving) return;
     _draftName = value;
-    _nameError = null;
-    _notify();
+    if (_nameError != null) {
+      _nameError = null;
+      _notify();
+    }
   }
 
   void setDraftQuantity(String value) {
     if (_disposed || _saving) return;
     _draftQuantity = value;
+    final hadError = _quantityError != null;
     _quantityError = null;
-    _notify();
+    if (_editingItem == null || hadError) {
+      _notify();
+    }
   }
 
   void setDraftPrice(String value) {
@@ -259,7 +283,8 @@ class ShoppingItemsViewModel extends ChangeNotifier {
   }
 
   Future<bool> saveDraft() async {
-    if (!canEdit) return false;
+    if (!canEdit || _editingItemUnavailable) return false;
+    _saveError = null;
     _nameError = _draftName.trim().isEmpty
         ? 'Informe o nome do produto.'
         : null;
@@ -341,6 +366,7 @@ class ShoppingItemsViewModel extends ChangeNotifier {
       return true;
     } on FinalizedShoppingListException {
       _readOnly = true;
+      _clearUndo();
       _saveError =
           'Esta lista foi finalizada e está disponível somente para consulta.';
       return false;
@@ -355,14 +381,18 @@ class ShoppingItemsViewModel extends ChangeNotifier {
           'O valor ultrapassa o limite da compra. Seus campos foram mantidos.';
       return false;
     } on RemovedShoppingItemException {
+      if (_editingItem != null) _editingItemUnavailable = true;
       _saveError =
           'Este produto já foi removido. Cancele e atualize os produtos.';
       return false;
     } on ShoppingItemNotFoundException {
+      if (_editingItem != null) _editingItemUnavailable = true;
       _saveError = 'Este produto não está mais disponível. Cancele e atualize os produtos.';
       return false;
     } on ShoppingListNotFoundException {
       _readOnly = true;
+      _notFound = true;
+      _clearUndo();
       _saveError =
           'Esta lista não está mais disponível. Seus campos foram mantidos.';
       return false;
@@ -377,7 +407,7 @@ class ShoppingItemsViewModel extends ChangeNotifier {
 
   Future<bool> removeEditingItem() async {
     final editing = _editingItem;
-    if (!canEdit || editing == null) return false;
+    if (!canEdit || editing == null || _editingItemUnavailable) return false;
     _saving = true;
     _removing = true;
     _saveError = null;
@@ -390,6 +420,7 @@ class ShoppingItemsViewModel extends ChangeNotifier {
       if (_disposed) return false;
       _updateConfirmedItems(_items.where((item) => item.id != editing.id));
       if (removedAt == null) {
+        _editingItemUnavailable = true;
         _saveError = 'Este produto já não está disponível. Cancele e atualize os produtos.';
         return false;
       }
@@ -403,10 +434,13 @@ class ShoppingItemsViewModel extends ChangeNotifier {
       return true;
     } on FinalizedShoppingListException {
       _readOnly = true;
+      _clearUndo();
       _saveError = 'Esta lista foi finalizada e não permite remover produtos.';
       return false;
     } on ShoppingListNotFoundException {
       _readOnly = true;
+      _notFound = true;
+      _clearUndo();
       _saveError =
           'Esta lista não está mais disponível. Seus campos foram mantidos.';
       return false;
@@ -425,6 +459,8 @@ class ShoppingItemsViewModel extends ChangeNotifier {
     if (removal == null || !canEdit) {
       return 'Não foi possível desfazer a remoção.';
     }
+    _undoTimer?.cancel();
+    _undoTimer = null;
     _saving = true;
     _notify();
     try {
@@ -594,6 +630,8 @@ class ShoppingItemsViewModel extends ChangeNotifier {
     if (error is FinalizedShoppingListException ||
         error is ShoppingListNotFoundException) {
       _readOnly = true;
+      if (error is ShoppingListNotFoundException) _notFound = true;
+      _clearUndo();
       return 'Esta lista não permite alterações. Seus campos foram mantidos.';
     }
     if (error is RangeError) {
@@ -629,7 +667,42 @@ class ShoppingItemsViewModel extends ChangeNotifier {
 
   void _acceptCalculation(ShoppingCalculation calculation) {
     _calculation = calculation;
-    _items = _ordered(calculation.items.map((summary) => summary.item));
+    final orderedItems = <ShoppingItem>[];
+    final visible = <ShoppingItem>[];
+    final activeWithoutPrice = <ItemPurchaseSummary>[];
+    final activeWithPrice = <ItemPurchaseSummary>[];
+    final toBuyWithoutPrice = <ItemPurchaseSummary>[];
+    final toBuyWithPrice = <ItemPurchaseSummary>[];
+    final byId = <String, ItemPurchaseSummary>{};
+    for (final summary in calculation.items) {
+      final item = summary.item;
+      orderedItems.add(item);
+      byId[item.id] = summary;
+      if (item.removedAt == null) visible.add(item);
+      if (summary.status != ItemPurchaseStatus.removed) {
+        final hasPrice = summary.entries.isNotEmpty;
+        if (hasPrice) {
+          activeWithPrice.add(summary);
+        } else {
+          activeWithoutPrice.add(summary);
+        }
+        if (summary.status != ItemPurchaseStatus.purchased) {
+          if (hasPrice) {
+            toBuyWithPrice.add(summary);
+          } else {
+            toBuyWithoutPrice.add(summary);
+          }
+        }
+      }
+    }
+    _items = List.unmodifiable(orderedItems);
+    _visibleItems = List.unmodifiable(visible);
+    _activeItems = List.unmodifiable([
+      ...activeWithoutPrice,
+      ...activeWithPrice,
+    ]);
+    _itemsToBuy = List.unmodifiable([...toBuyWithoutPrice, ...toBuyWithPrice]);
+    _summaryById = Map.unmodifiable(byId);
   }
 
   void _acceptSnapshot(ShoppingSnapshot snapshot) {
@@ -661,6 +734,7 @@ class ShoppingItemsViewModel extends ChangeNotifier {
 
   void _resetDraft() {
     _editingItem = null;
+    _editingItemUnavailable = false;
     _creationId = null;
     _draftName = '';
     _draftQuantity = '';
@@ -670,11 +744,6 @@ class ShoppingItemsViewModel extends ChangeNotifier {
     _nameError = null;
     _quantityError = null;
     _saveError = null;
-  }
-
-  static List<ShoppingItem> _ordered(Iterable<ShoppingItem> items) {
-    final ordered = items.toList()..sort(ShoppingItem.compareBySortOrder);
-    return List.unmodifiable(ordered);
   }
 
   void _notify() {

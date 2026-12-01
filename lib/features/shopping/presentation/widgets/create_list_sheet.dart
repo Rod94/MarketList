@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../app/theme/app_spacing.dart';
+import '../../../../core/money/money_input_formatter.dart';
 import '../view_models/shopping_lists_view_model.dart';
 
 class CreateListSheet extends StatefulWidget {
@@ -84,6 +85,7 @@ class _CreateListSheetState extends State<CreateListSheet> {
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
+                        inputFormatters: const [DecimalDotToCommaFormatter()],
                         textInputAction: TextInputAction.done,
                         onChanged: viewModel.setDraftBudget,
                         onSubmitted: (_) => _submit(),

@@ -17,6 +17,7 @@ class ShoppingListsViewModel extends ChangeNotifier {
   String? _loadError;
   String? _saveError;
   String? _deleteError;
+  bool _lastDeleteIgnored = false;
   String? _nameError;
   String? _budgetError;
   String? _pendingCreationId;
@@ -34,6 +35,7 @@ class ShoppingListsViewModel extends ChangeNotifier {
   String? get loadError => _loadError;
   String? get saveError => _saveError;
   String? get deleteError => _deleteError;
+  bool get lastDeleteIgnored => _lastDeleteIgnored;
   String? get nameError => _nameError;
   String? get budgetError => _budgetError;
   String get draftName => _draftName;
@@ -79,6 +81,7 @@ class ShoppingListsViewModel extends ChangeNotifier {
 
   Future<bool> saveDraft() async {
     if (!canEditLists) return false;
+    _saveError = null;
     _nameError = _draftName.trim().isEmpty ? 'Informe o nome da lista.' : null;
     _budgetError = null;
     int? budget;
@@ -125,7 +128,12 @@ class ShoppingListsViewModel extends ChangeNotifier {
   }
 
   Future<bool> removeList(String id) async {
-    if (!canEditLists) return false;
+    if (!canEditLists) {
+      _deleteError = null;
+      _lastDeleteIgnored = true;
+      return false;
+    }
+    _lastDeleteIgnored = false;
     _removingId = id;
     _deleteError = null;
     _notify();

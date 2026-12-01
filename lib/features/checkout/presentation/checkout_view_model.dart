@@ -21,6 +21,7 @@ class CheckoutViewModel extends ChangeNotifier {
   String? get paidError => _paidError;
   String? get saveError => _saveError;
   bool get isSaving => _saving;
+  bool get isUnavailable => _unavailable;
   bool get canConfirm =>
       !_saving && !_disposed && !_unavailable && _paidError == null;
   int? get differenceCents {
@@ -29,7 +30,8 @@ class CheckoutViewModel extends ChangeNotifier {
   }
 
   void setPaidInput(String input) {
-    if (_saving || _disposed) return;
+    if (_saving || _disposed || _unavailable) return;
+    _saveError = null;
     try {
       _paidCents = parseMoneyCents(input);
       _paidError = null;
