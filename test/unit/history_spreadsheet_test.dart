@@ -102,6 +102,14 @@ void main() {
       cell(summary, 'B3'),
       DateCellValue(year: local.year, month: local.month, day: local.day),
     );
+    expect(
+      summary
+          .cell(CellIndex.indexByString('B3'))
+          .cellStyle
+          ?.numberFormat
+          .formatCode,
+      'dd/mm/yyyy',
+    );
     expect(cell(summary, 'B4'), IntCellValue(0));
     expect(
       summary

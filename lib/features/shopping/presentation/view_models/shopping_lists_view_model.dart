@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../../data/shopping_list_spreadsheet.dart';
+import '../../domain/models/shopping_item.dart';
 import '../../domain/models/shopping_list.dart';
 import '../../domain/shopping_repository.dart';
 import '../list_budget_input.dart';
@@ -120,6 +122,76 @@ class ShoppingListsViewModel extends ChangeNotifier {
       return false;
     } catch (_) {
       _saveError = 'Não foi possível salvar a lista. Seus campos foram mantidos. Tente novamente.';
+      return false;
+    } finally {
+      _isSaving = false;
+      _notify();
+    }
+  }
+
+  Future<bool> saveImportedList(List<ImportedShoppingItem> items) async {
+    if (!canEditLists) return false;
+    _saveError = null;
+    _nameError = _draftName.trim().isEmpty ? 'Informe o nome da lista.' : null;
+    _budgetError = null;
+    int? budget;
+    try {
+      budget = parseListBudget(_draftBudget);
+    } on FormatException catch (error) {
+      _budgetError = error.message;
+    }
+    if (items.isEmpty) {
+      _saveError = 'Nenhum produto encontrado na planilha.';
+    }
+    if (_nameError != null || _budgetError != null || _saveError != null) {
+      _notify();
+      return false;
+    }
+
+    _isSaving = true;
+    _saveError = null;
+    _notify();
+    ShoppingList? created;
+    try {
+      _pendingCreationId ??= _repository.newListId();
+      final saved = await _repository.createList(
+        id: _pendingCreationId!,
+        name: _draftName,
+        budgetCents: budget,
+      );
+      created = saved;
+      for (final item in items) {
+        await _repository.createItem(
+          id: _repository.newItemId(),
+          shoppingListId: saved.id,
+          name: item.name,
+          origin: ShoppingItemOrigin.planned,
+          plannedQuantity: item.plannedQuantity,
+        );
+      }
+      if (_disposed) return false;
+      final updated = [..._lists.where((list) => list.id != saved.id), saved]
+        ..sort(ShoppingList.compareByNewestCreation);
+      _lists = List.unmodifiable(updated);
+      _resetDraft();
+      return true;
+    } on ShoppingListCreationConflict {
+      _saveError =
+          'Esta criação já foi salva com outros dados. Cancele e atualize as listas antes de tentar novamente.';
+      return false;
+    } on FinalizedShoppingListException {
+      _saveError =
+          'Esta lista já foi finalizada. Cancele e atualize suas listas.';
+      return false;
+    } catch (_) {
+      if (created != null) {
+        try {
+          await _repository.removeActiveList(created.id);
+        } catch (_) {}
+        _pendingCreationId = null;
+      }
+      _saveError =
+          'Não foi possível importar a lista. Seus campos foram mantidos. Tente novamente.';
       return false;
     } finally {
       _isSaving = false;

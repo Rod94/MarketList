@@ -3,11 +3,14 @@ package br.com.rodolpho.marketlist
 import android.app.Activity
 import android.content.ClipData
 import android.content.Intent
+import android.net.Uri
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -18,11 +21,20 @@ class MainActivity : FlutterActivity() {
     private data class PendingSave(val bytes: ByteArray, val result: MethodChannel.Result)
 
     private var pendingSave: PendingSave? = null
+    private var pendingPick: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, EXPORT_CHANNEL)
             .setMethodCallHandler { call, result ->
+                if (call.method == "pick") {
+                    try {
+                        pickSpreadsheet(result)
+                    } catch (error: Exception) {
+                        result.error("import_failed", error.message, null)
+                    }
+                    return@setMethodCallHandler
+                }
                 val name = call.argument<String>("fileName")
                 val bytes = call.argument<ByteArray>("bytes")
                 if (name == null || !EXPORT_NAME.matches(name) || bytes == null) {
@@ -39,6 +51,29 @@ class MainActivity : FlutterActivity() {
                     }
                 }
             }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun pickSpreadsheet(result: MethodChannel.Result) {
+        if (pendingPick != null) {
+            result.error("import_busy", "Já existe uma seleção em andamento.", null)
+            return
+        }
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = XLSX_MIME_TYPE
+            putExtra(
+                Intent.EXTRA_MIME_TYPES,
+                arrayOf(XLSX_MIME_TYPE, "application/octet-stream"),
+            )
+        }
+        pendingPick = result
+        try {
+            startActivityForResult(intent, PICK_REQUEST)
+        } catch (error: Exception) {
+            pendingPick = null
+            throw error
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -64,6 +99,10 @@ class MainActivity : FlutterActivity() {
     @Deprecated("FlutterActivity forwards results through this callback.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == PICK_REQUEST) {
+            handlePickResult(resultCode, data)
+            return
+        }
         if (requestCode != SAVE_REQUEST) return
         val save = pendingSave ?: return
         if (resultCode != Activity.RESULT_OK) {
@@ -93,6 +132,65 @@ class MainActivity : FlutterActivity() {
                 else save.result.error("export_failed", error.message, null)
             }
         }.start()
+    }
+
+    private fun handlePickResult(resultCode: Int, data: Intent?) {
+        val pick = pendingPick ?: return
+        if (resultCode != Activity.RESULT_OK) {
+            pendingPick = null
+            pick.success(null)
+            return
+        }
+        val uri = data?.data
+        if (uri == null) {
+            pendingPick = null
+            pick.error("import_failed", "Arquivo indisponível.", null)
+            return
+        }
+        Thread {
+            val outcome = runCatching {
+                val displayName = queryDisplayName(uri)
+                val stream = contentResolver.openInputStream(uri)
+                    ?: throw IOException("Não foi possível abrir o arquivo.")
+                val bytes = stream.use { input ->
+                    val buffer = ByteArray(8192)
+                    val out = ByteArrayOutputStream()
+                    var total = 0
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        total += read
+                        if (total > MAX_IMPORT_BYTES) {
+                            throw IOException("A planilha é grande demais (limite de 10 MB).")
+                        }
+                        out.write(buffer, 0, read)
+                    }
+                    out.toByteArray()
+                }
+                mapOf("fileName" to displayName, "bytes" to bytes)
+            }
+            runOnUiThread {
+                pendingPick = null
+                outcome.fold(
+                    onSuccess = { pick.success(it) },
+                    onFailure = { pick.error("import_failed", it.message, null) },
+                )
+            }
+        }.start()
+    }
+
+    private fun queryDisplayName(uri: Uri): String? {
+        return runCatching {
+            contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull()
     }
 
     private fun shareSpreadsheet(name: String, bytes: ByteArray, result: MethodChannel.Result) {
@@ -139,6 +237,11 @@ class MainActivity : FlutterActivity() {
         if (save != null) {
             runCatching { save.result.success(false) }
         }
+        val pick = pendingPick
+        pendingPick = null
+        if (pick != null) {
+            runCatching { pick.success(null) }
+        }
         super.onDestroy()
     }
 
@@ -146,6 +249,8 @@ class MainActivity : FlutterActivity() {
         private const val EXPORT_CHANNEL = "br.com.rodolpho.marketlist/history_export"
         private const val XLSX_MIME_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         private const val SAVE_REQUEST = 6111
-        private val EXPORT_NAME = Regex("MarketList-[-+0-9]+\\.xlsx")
+        private const val PICK_REQUEST = 6112
+        private const val MAX_IMPORT_BYTES = 10 * 1024 * 1024
+        private val EXPORT_NAME = Regex("MarketList-(?:[-+0-9]+|modelo)\\.xlsx")
     }
 }

@@ -43,6 +43,7 @@ void _writeSummary(Sheet sheet, ShoppingList list) {
     TextCellValue('Valor pago no caixa'),
     _money(list.checkoutPaidCents),
   ]);
+  _formatDate(sheet, 1, 2);
   _formatMoney(sheet, 1, 3);
   _formatMoney(sheet, 1, 4);
   _formatMoney(sheet, 1, 5);
@@ -120,6 +121,17 @@ CellValue? _money(int? cents) {
     return TextCellValue('R\$ ${cents ~/ 100},$decimal');
   }
   return DoubleCellValue(cents / 100);
+}
+
+void _formatDate(Sheet sheet, int column, int row) {
+  final cell = sheet.cell(
+    CellIndex.indexByColumnRow(columnIndex: column, rowIndex: row),
+  );
+  if (cell.value is DateCellValue) {
+    cell.cellStyle = CellStyle(
+      numberFormat: const CustomDateTimeNumFormat(formatCode: 'dd/mm/yyyy'),
+    );
+  }
 }
 
 void _formatMoney(Sheet sheet, int column, int row) {

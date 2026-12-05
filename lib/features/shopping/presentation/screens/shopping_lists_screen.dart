@@ -2,19 +2,32 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../app/theme/app_spacing.dart';
+import '../../../history/data/history_spreadsheet_export.dart';
 import '../../../history/presentation/history_screen.dart';
 import '../../../history/presentation/history_view_model.dart';
+import '../../data/shopping_list_spreadsheet.dart';
+import '../../data/shopping_list_spreadsheet_io.dart';
 import '../../domain/models/shopping_list.dart';
 import '../../domain/shopping_repository.dart';
 import '../list_budget_input.dart';
 import '../view_models/shopping_lists_view_model.dart';
 import '../view_models/shopping_items_view_model.dart';
 import '../widgets/create_list_sheet.dart';
+import '../widgets/import_list_sheet.dart';
 import 'scaffold_screen.dart';
 import 'shopping_screen.dart';
 
+enum _SpreadsheetMenuAction { importFile, exportTemplate }
+
 class ShoppingListsScreen extends StatelessWidget {
-  const ShoppingListsScreen({super.key});
+  const ShoppingListsScreen({
+    this.pickSpreadsheet = pickAndParseShoppingListSpreadsheet,
+    this.exportTemplate = exportShoppingListTemplate,
+    super.key,
+  });
+
+  final Future<ImportedShoppingList?> Function() pickSpreadsheet;
+  final Future<bool> Function(HistorySpreadsheetAction) exportTemplate;
 
   Future<void> _createList(BuildContext context) async {
     final viewModel = context.read<ShoppingListsViewModel>();
@@ -71,6 +84,133 @@ class ShoppingListsScreen extends StatelessWidget {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _openSpreadsheetMenu(BuildContext context) async {
+    final viewModel = context.read<ShoppingListsViewModel>();
+    if (!viewModel.canEditLists) return;
+    final choice = await showModalBottomSheet<_SpreadsheetMenuAction>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              key: const ValueKey('spreadsheet-import-option'),
+              leading: const Icon(Icons.file_upload_outlined),
+              title: const Text('Importar planilha (.xlsx)'),
+              subtitle: const Text('Cria uma nova lista a partir do Excel'),
+              onTap: () => Navigator.pop(
+                sheetContext,
+                _SpreadsheetMenuAction.importFile,
+              ),
+            ),
+            ListTile(
+              key: const ValueKey('spreadsheet-template-option'),
+              leading: const Icon(Icons.table_view_outlined),
+              title: const Text('Planilha modelo (.xlsx)'),
+              subtitle: const Text('Salvar ou compartilhar modelo pronto'),
+              onTap: () => Navigator.pop(
+                sheetContext,
+                _SpreadsheetMenuAction.exportTemplate,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!context.mounted || choice == null) return;
+    switch (choice) {
+      case _SpreadsheetMenuAction.importFile:
+        await _importSpreadsheet(context);
+      case _SpreadsheetMenuAction.exportTemplate:
+        await _exportTemplate(context);
+    }
+  }
+
+  Future<void> _importSpreadsheet(BuildContext context) async {
+    final viewModel = context.read<ShoppingListsViewModel>();
+    if (!viewModel.canEditLists) return;
+    ImportedShoppingList? parsed;
+    try {
+      parsed = await pickSpreadsheet();
+    } on SpreadsheetImportException catch (error) {
+      if (context.mounted) _showMessage(context, error.message);
+      return;
+    } catch (_) {
+      if (context.mounted) {
+        _showMessage(
+          context,
+          'Não foi possível ler a planilha. Verifique se o arquivo está no formato .xlsx.',
+        );
+      }
+      return;
+    }
+    if (!context.mounted || parsed == null) return;
+
+    try {
+      final imported = await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        isDismissible: false,
+        enableDrag: false,
+        useSafeArea: true,
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+        builder: (_) => ImportListSheet(imported: parsed!),
+      );
+      if (imported == true && context.mounted) {
+        _showMessage(context, 'Lista importada.');
+      }
+    } finally {
+      viewModel.clearDraft();
+    }
+  }
+
+  Future<void> _exportTemplate(BuildContext context) async {
+    final action = await showModalBottomSheet<HistorySpreadsheetAction>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.save_alt),
+              title: const Text('Salvar arquivo'),
+              onTap: () =>
+                  Navigator.pop(sheetContext, HistorySpreadsheetAction.save),
+            ),
+            ListTile(
+              leading: const Icon(Icons.share_outlined),
+              title: const Text('Compartilhar arquivo'),
+              onTap: () =>
+                  Navigator.pop(sheetContext, HistorySpreadsheetAction.share),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!context.mounted || action == null) return;
+    try {
+      final completed = await exportTemplate(action);
+      if (context.mounted &&
+          completed &&
+          action == HistorySpreadsheetAction.save) {
+        _showMessage(context, 'Planilha modelo salva.');
+      }
+    } catch (_) {
+      if (context.mounted) {
+        _showMessage(
+          context,
+          'Não foi possível exportar a planilha modelo. Tente novamente.',
+        );
+      }
+    }
+  }
+
+  void _showMessage(BuildContext context, String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<ShoppingListsViewModel>();
@@ -79,6 +219,14 @@ class ShoppingListsScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Minhas listas'),
         actions: [
+          IconButton(
+            key: const ValueKey('spreadsheet-menu-button'),
+            tooltip: 'Planilha Excel',
+            onPressed: viewModel.canEditLists
+                ? () => _openSpreadsheetMenu(context)
+                : null,
+            icon: const Icon(Icons.upload_file_outlined),
+          ),
           IconButton(
             tooltip: 'Histórico',
             onPressed: () => Navigator.of(context).push(

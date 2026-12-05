@@ -13,11 +13,12 @@ Future<bool> exportHistorySpreadsheet(
   HistorySpreadsheetAction action,
 ) async {
   final bytes = await compute(encodeHistorySpreadsheet, detail);
-  final date = detail.list.finalizedAt!.toLocal().toIso8601String().split(
-    'T',
-  )[0];
+  final local = detail.list.finalizedAt!.toLocal();
+  final day = local.day.toString().padLeft(2, '0');
+  final month = local.month.toString().padLeft(2, '0');
+  final year = local.year.toString().padLeft(4, '0');
   return await _channel.invokeMethod<bool>(action.name, {
-        'fileName': 'MarketList-$date.xlsx',
+        'fileName': 'MarketList-$day-$month-$year.xlsx',
         'bytes': bytes,
       }) ??
       false;
