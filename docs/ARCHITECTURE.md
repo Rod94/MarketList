@@ -27,8 +27,10 @@
 | Estado e dependências | **ChangeNotifier + Provider** | Solução simples para o tamanho do MVP, com atualizações reativas e injeção de dependências. |
 | Persistência | **SQLite, via `sqflite`** | Banco local relacional, transações e suporte a Android/iOS. |
 | Cálculo de dinheiro | **`int` em centavos** | Evita erros comuns de ponto flutuante. |
-| Formatação de valores/datas | `intl`, se necessário | Exibir `R$ 12,66` e datas locais sem misturar formato com cálculo. |
-| Navegação | `Navigator` inicialmente; avaliar `go_router` ao crescer | Não adicionar dependência só por antecipação; manter rotas concentradas em `app/`. |
+| Formatação de valores/datas | `core/money/` + `flutter_localizations` | Exibir `R$ 12,66` e datas locais sem dependência direta de `intl` e sem misturar formato com cálculo. |
+| Identificadores | **`uuid`** | Geração de UUID v4 estável para listas, itens e entradas. |
+| Planilhas `.xlsx` | **`excel`** | Exportação de compras finalizadas, planilha modelo e importação de listas offline. |
+| Navegação | `Navigator` | Rotas enxutas concentradas nos fluxos principais, sem necessidade de `go_router` no escopo atual. |
 | Testes | `flutter_test`, `integration_test` e testes de banco | Cobrir regras, widgets, persistência e jornada no dispositivo. |
 
 **Observação:** confirmar versões compatíveis de Flutter/Dart e bibliotecas ao criar o projeto. Não fixar versões hipotéticas neste documento.
@@ -162,7 +164,7 @@ supermercado/
 - `id`, `shoppingListId`, `name`.
 - `plannedQuantity?` — quantidade planejada opcional; nulo **não** significa 1.
 - `origin` — planejado em casa ou adicionado durante a compra (informação interna, não campo obrigatório na interface).
-- `sortOrder` — posição fixa de inclusão, sem ordenar automaticamente após registrar preço.
+- `sortOrder` — posição persistida de inclusão; na tela de compra ativa, `ShoppingItemsViewModel` agrupa itens sem preço antes dos itens com preço, preservando `sortOrder` dentro de cada grupo.
 - `removedAt?` — para remoção lógica durante compra; fica invisível na interface e sai dos cálculos.
 
 ### `PurchaseEntry`
@@ -237,6 +239,8 @@ CREATE TABLE purchase_entries (
 - Tratar strings temporais em UTC no banco e converter para horário local apenas na apresentação.
 - Considerar restrições adicionais para integridade de `status` e campos finais durante a implementação.
 
+- **Observação sobre preferências:** a preferência visual de tema (`ThemePreferenceStore`) é persistida em um segundo banco SQLite separado (`market_list_settings.db`, tabela `appearance`), isolado do banco de compras `market_list.db`.
+
 **Observação:** este SQL é um **modelo de partida**, não uma migração revisada para produção. Esquema, índices e política de remoção lógica terão testes próprios antes do primeiro APK.
 
 ## 7. Regras transacionais mais importantes
@@ -247,7 +251,7 @@ CREATE TABLE purchase_entries (
 2. Inserir ou atualizar a entrada de compra numa operação persistida.
 3. Recarregar/atualizar o estado da tela a partir do resultado confirmado.
 4. Recalcular subtotais e o total, **sem adicionar o valor antigo novamente**.
-5. Preservar a posição visual do produto; mudar apenas seu indicador/valor.
+5. Atualizar o agrupamento visual da compra ativa (itens sem preço no topo, itens com preço abaixo, mantendo `sortOrder` em cada grupo) e o indicador/valor do produto.
 
 ### Remover um item
 
@@ -263,7 +267,7 @@ CREATE TABLE purchase_entries (
 3. Oferecer **Voltar e revisar** ou **Confirmar finalização**. Pendências nunca bloqueiam.
 4. Ao confirmar, executar **uma transação SQLite**: verificar `status = active`, persistir total registrado final, valor pago opcional, `finalized_at` e `status = finalized`.
 5. Impedir dupla finalização (toque repetido e segunda chamada ao repositório).
-6. Depois da transação, abrir somente o histórico de consulta. Operações de gravação devem recusar listas finalizadas **também no repositório**, não apenas desabilitar botões.
+6. Depois da transação, retornar à tela da compra em modo somente leitura (ficando a compra também disponível para consulta no Histórico). Operações de gravação devem recusar listas finalizadas **também no repositório**, não apenas desabilitar botões.
 
 **Diferenças financeiras independentes:**
 
@@ -283,7 +287,7 @@ acerto do caixa = valor cobrado no caixa - total registrado
 - Linhas compactas, não uma sequência de cartões gigantes; botões com áreas confortáveis de toque.
 - O total fica fixo em área inferior enquanto a **lista** rola. Abrir teclado/painéis não deve esconder campos nem ações críticas.
 - Formulário `+` compacto com **Produto, Quantidade opcional e Preço opcional** no mesmo painel inferior.
-- Produto permanece na posição original; filtros `Todos` e `A comprar` não alteram o total.
+- Itens sem preço são priorizados no topo e itens com preço ficam abaixo, preservando `sortOrder` dentro de cada grupo; filtros `Todos`/`A comprar` e busca não alteram o total.
 - Para adicionar outro preço: tocar no produto existente e adicionar nova entrada; sem nome de marca obrigatório.
 - Mudanças de estado/erros de persistência devem ter feedback discreto e compreensível.
 - Testar contraste, escalonamento de texto, teclado e operação com uma mão em aparelho real.
@@ -347,13 +351,10 @@ Ao concluir cada tarefa, incluir uma explicação curta em linguagem simples:
 
 ## 12. Pontos ainda sujeitos a validação
 
-1. Comportamento do **valor direto em item com quantidade planejada** (não inferir quantidade automaticamente).
-2. Sugestão de aproveitar item existente quando o nome já foi cadastrado, sem bloquear duplicatas legítimas.
-3. Política exata de remoção lógica e prazo do botão *Desfazer*.
-4. Priorização de duplicar listas anteriores e exportar backup em fases futuras.
-5. Qual a navegação mais enxuta (`Navigator` vs. `go_router`) após desenhar todas as rotas.
+1. Priorização de duplicar listas anteriores e backup/restauração completa do banco em fases futuras.
+2. Política de exclusão de listas históricas finalizadas (Q-005).
 
-Esses detalhes não impedem começar o scaffold e os testes iniciais; **não devem ser tratados como regras de produto aprovadas sem validação**.
+*(Os pontos anteriores — valor direto em item planejado [D-030], nomes duplicados [D-031], política de remoção lógica/Desfazer de 5 s [D-032] e navegação com `Navigator` — já foram decididos e implementados.)*
 
 ## 13. Referências técnicas
 
@@ -371,13 +372,13 @@ A árvore da seção 4 continua sendo um alvo de evolução. O código atual con
 
 O fluxo atual é: seleção do tema → `ThemeViewModel.selectTheme` → `notifyListeners` → Provider → reconstrução do `MaterialApp` e da tela. O Provider controla o ciclo de vida do ViewModel. Os widgets são `StatelessWidget`; estado mutável fica fora deles. A escolha é temporária, sem banco ou preferência persistida.
 
-Plataformas Android/Kotlin e iOS/Swift foram geradas pelo Flutter 3.47.9. O código Dart não importa APIs exclusivas do Android. Compilar/assinar e validar iOS exigirá macOS/Xcode em uma entrega futura. O relatório `PHASE_0_REPORT.md` registra o que realmente foi executado nesta máquina.
+Plataformas Android/Kotlin e iOS/Swift foram geradas pelo Flutter 3.47.9. O código Dart não importa APIs exclusivas do Android. Compilar/assinar e validar iOS exigirá macOS/Xcode em uma entrega futura.
 
 ## 15. Modelo de lista efetivamente criado — F1-01, 09/11/2026
 
 `lib/features/shopping/domain/models/shopping_list.dart` contém `ShoppingList` e `ShoppingListStatus` em Dart puro. O construtor recebe identidade e criação, normaliza datas para UTC e valida coerência dos campos da seção 5. A instância é imutável e representa os estados ativo/finalizado sem realizar transição, persistência ou cálculo.
 
-O fluxo atual do modelo é entrada explícita de dados → normalização/validação no construtor → objeto válido ou `ArgumentError`. UI, ViewModel e repositório ainda não usam o modelo. Não foram criados contratos de banco, mapeadores, geradores de ID ou telas antecipadamente. As fronteiras/invariantes estão registradas em `DECISIONS.md`, seção 7; execução e didática em `PHASE_1_REPORT.md`.
+O fluxo atual do modelo é entrada explícita de dados → normalização/validação no construtor → objeto válido ou `ArgumentError`. UI, ViewModel e repositório ainda não usam o modelo. Não foram criados contratos de banco, mapeadores, geradores de ID ou telas antecipadamente. As fronteiras/invariantes estão registradas em `DECISIONS.md`, seção 7.
 
 ## 16. Banco efetivamente criado — F1-02, 09/11/2026
 
@@ -445,12 +446,14 @@ F3-06 liga o formulário PurchaseEntrySheet ao painel ItemFormSheet. Status text
 
 ## 24. Fluxos do MVP Android ao encerrar a Fase 7
 
-O `ShoppingItemsViewModel` carrega o estado confirmado pelo repositório e apresenta o total em centavos. A conferência usa o mesmo retrato e guarda o rascunho do caixa separadamente. Ao confirmar, o SQLite valida a compra revisada e grava os campos finais em uma transação. A rota volta à compra em modo somente leitura.
+O `ShoppingItemsViewModel` carrega o estado confirmado pelo repositório, prioriza itens sem entrada de preço no topo (preservando `sortOrder` em cada grupo) e apresenta o total em centavos. `ShoppingScreen` oferece busca inline por nome (normalizando maiúsculas e acentos pt-BR) e edição/remoção do orçamento durante a compra via `EditBudgetDialog` (`ShoppingRepository.updateListBudget`). A conferência usa o mesmo retrato e guarda o rascunho do caixa separadamente. Ao confirmar, o SQLite valida a compra revisada e grava os campos finais em uma transação. A rota volta à compra em modo somente leitura.
 
 O histórico lista compras finalizadas, abre o detalhe pelo ID e busca entradas por produto. A consulta vincula a entrada ao item e à compra original. As datas são ordenadas como instantes, com desempate estável. O detalhe mostra totais, orçamento e caixa persistidos e deriva os subtotais das entradas gravadas. A preferência de tema usa um banco de configurações separado.
 
-A regressão de banco usa arquivos temporários. O roteiro de host verifica perda de rede e troca de processo no APK normal do Android. Os resultados e o fluxo de aprendizado estão no [relatório da Fase 7](PHASE_7_REPORT.md).
+A regressão de banco usa arquivos temporários. O roteiro de host verifica perda de rede e troca de processo no APK normal do Android. As evidências de teste estão em [TESTING.md](TESTING.md).
 
-## 25. Exportação da compra finalizada
+## 25. Exportação e importação de planilhas `.xlsx`
 
-O detalhe reaproveita seu `ShoppingSnapshot`. O exportador Dart escreve `.xlsx` em um isolate via `compute`. A formatação para reais ocorre na saída da planilha, com a lógica da compra e os totais persistidos em centavos. O canal de plataforma entrega os bytes ao Android. O seletor de documentos grava no destino escolhido e o `FileProvider` concede leitura temporária de uma cópia em cache ao app selecionado no compartilhamento. A geração independe das APIs Android, permitindo adaptar apenas a entrega do arquivo ao iOS.
+**Exportação da compra finalizada:** o detalhe reaproveita seu `ShoppingSnapshot`. O exportador Dart escreve `.xlsx` em um isolate via `compute`. A formatação para reais ocorre na saída da planilha, com a lógica da compra e os totais persistidos em centavos. O canal de plataforma (`br.com.rodolpho.marketlist/history_export`) entrega os bytes ao Android. O seletor de documentos grava no destino escolhido e o `FileProvider` concede leitura temporária de uma cópia em cache ao app selecionado no compartilhamento. A geração independe das APIs Android, permitindo adaptar apenas a entrega do arquivo ao iOS.
+
+**Importação de lista e planilha modelo:** em `ShoppingListsScreen`, o menu de planilha permite gerar/salvar/compartilhar a planilha modelo (`MarketList-modelo.xlsx` com abas `Resumo` e `Itens`) ou escolher um `.xlsx` pelo mesmo canal Android (`pick`). O parsing roda em isolate via `compute` (`shopping_list_spreadsheet.dart`), sugere nome e orçamento, deduplica linhas consecutivas com mesmo número de item exportadas pelo app e contabiliza quantidades inválidas ignoradas. Após revisão em `ImportListSheet`, `ShoppingListsViewModel.saveImportedList` grava a nova lista ativa e seus itens planejados em chamadas sequenciais ao repositório, removendo a lista ativa recém-criada caso alguma etapa falhe.

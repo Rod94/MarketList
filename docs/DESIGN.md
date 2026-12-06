@@ -13,7 +13,7 @@
 2. **Uma compra real, não uma lista rígida.** Planejar em casa, inserir itens espontâneos no mercado, remover, comprar mais/menos e informar vários preços por produto.
 3. **Preço confirmado atualiza o total.** A prévia enquanto digita não modifica o total oficial; a confirmação salva e atualiza imediatamente.
 4. **Poucos campos.** Produto obrigatório; quantidade e preço opcionais; nenhuma exigência de marca, foto ou categoria.
-5. **Previsibilidade.** Itens mantêm ordem de inclusão; o filtro `A comprar` não muda valores, nem reordena a lista.
+5. **Previsibilidade.** Itens sem preço são priorizados no topo e itens com preço ficam abaixo, mantendo a ordem de inclusão dentro de cada grupo; filtro `A comprar` e busca não mudam valores.
 6. **AMOLED verdadeiro.** Fundo principal `#000000` no modo escuro, sem gradientes decorativos; contraste e hierarquia continuam essenciais.
 7. **Avisar, não impedir.** Pendências, compras parciais e orçamento excedido não bloqueiam a finalização.
 8. **Final é final.** A última revisão deixa claro que a lista encerrada ficará disponível apenas para consulta.
@@ -23,12 +23,14 @@
 ```text
 Minhas listas
     ├── Criar lista (nome; orçamento opcional)
+    ├── Planilha Excel → Importar planilha (.xlsx) | Planilha modelo (.xlsx)
     ├── Compra em andamento
-    │     ├── Todos | A comprar
+    │     ├── Todos | A comprar + Busca inline por nome
+    │     ├── Definir/editar orçamento (ícone no cabeçalho)
     │     ├── Toque no item → painel para registrar/editar entradas de compra
     │     ├── + Adicionar → formulário compacto
     │     ├── Editar/remover item
-    │     └── Finalizar → conferência final → confirmação → histórico
+    │     └── Finalizar → conferência final → confirmação → compra em modo somente leitura (consultável no Histórico)
     └── Histórico
           ├── Listas finalizadas por data
           └── Detalhe da lista → itens e preços anteriores (somente leitura)
@@ -42,7 +44,7 @@ Minhas listas
 
 ### 3.1 Hierarquia visual
 
-1. **Cabeçalho discreto:** nome da lista e acesso a opções essenciais.
+1. **Cabeçalho discreto:** nome da lista, busca inline por produto, atalho para finalizar compra, definição/edição de orçamento e atualização.
 2. **Filtros:** `Todos` e `A comprar`; contagens visíveis quando couberem.
 3. **Área rolável de itens:** linhas compactas com nome, estado, detalhes da quantidade e subtotal à direita.
 4. **Área inferior fixa:** total acumulado, saldo de orçamento opcional e botão `+ Adicionar`.
@@ -65,8 +67,8 @@ D-028/D-029 aprovadas em 10/11/2026: preço zero explícito é registro gratuito
 
 ### 3.3 Regras da lista
 
-- A posição de cada item é estável, inclusive após editar preço ou quantidade.
-- Filtrar `A comprar` apenas altera a lista visível, não seus dados nem a soma.
+- Itens **sem preço** aparecem priorizados no topo e itens **com preço** abaixo (tanto em `Todos` quanto em `A comprar`), mantendo a ordem original (`sortOrder`) dentro de cada grupo.
+- Filtrar `A comprar` ou buscar por nome apenas altera a lista visível, não seus dados nem a soma.
 - O item parcial só desaparece de `A comprar` ao atingir/superar a quantidade planejada conhecida.
 - Preferir divisórias sutis a um cartão grande para cada produto.
 - Usar texto, cor e ícone em conjunto para estados; não depender somente de uma cor.
@@ -91,7 +93,7 @@ D-028/D-029 aprovadas em 10/11/2026: preço zero explícito é registro gratuito
 - `Leite` + quantidade `3` + preço `4,22` → compra registrada, R$ 12,66 adicionados.
 - `Carne` + quantidade vazia + preço `47,82` → compra com valor direto, R$ 47,82 adicionados.
 
-**Requisitos de interação:** teclado adequado a moeda/quantidade; vírgula decimal; CTA visível com teclado aberto; botão de confirmar desabilitado durante persistência para evitar duplicação; foco e valores digitados preservados caso a gravação falhe. Evitar caixa de diálogo "tem certeza de adicionar?".
+**Requisitos de interação:** teclado adequado a moeda/quantidade; vírgula decimal (com conversão automática de um único ponto decimal digitado para vírgula via `DecimalDotToCommaFormatter`); CTA visível com teclado aberto; botão de confirmar desabilitado durante persistência para evitar duplicação; foco e valores digitados preservados caso a gravação falhe. Evitar caixa de diálogo "tem certeza de adicionar?".
 
 ## 5. Produto existente — múltiplas entradas de preço
 
@@ -117,7 +119,7 @@ Correção de preço altera a entrada existente e recalcula a soma; não cria en
 ## 7. Orçamento e total
 
 - **Total registrado** deve ter maior hierarquia que rótulos secundários.
-- Se orçamento não foi informado, não mostrar saldo fictício.
+- Se orçamento não foi informado, não mostrar saldo fictício. O orçamento pode ser definido, editado ou removido durante a compra ativa pelo ícone no cabeçalho.
 - Se informado, apresentar `R$ X disponíveis`, `Limite atingido` ou `R$ Y acima do orçamento`.
 - Orçamento excedido pode usar cor de alerta moderada, mais explicação textual; jamais impedir compras.
 - Total calculado com dados persistidos e em centavos inteiros. Durante edição, subtotal de prévia fica visualmente separado.
@@ -135,7 +137,7 @@ Correção de preço altera a entrada existente e recalcula a soma; não cria en
 
 Se houver pendências, o usuário ainda pode finalizar. Itens sem entradas ficam como não comprados no histórico. As compras parciais preservam o valor efetivo registrado e as unidades faltantes. O valor pago no caixa **não altera preços unitários**.
 
-**Finalização atômica:** quando o banco confirmar a operação, navegar para a compra finalizada. Evitar múltiplas confirmações e duplicação de histórico.
+**Finalização atômica:** quando o banco confirmar a operação, retornar à tela da compra em modo somente leitura (com consulta permanente disponível também no Histórico). Evitar múltiplas confirmações e duplicação de histórico.
 
 ## 9. Histórico somente para consulta
 
@@ -186,7 +188,7 @@ Esses valores são **tokens iniciais propostos**: passarão por verificação re
 - [ ] Preço confirmado entra imediatamente no total, sem segundo check.
 - [ ] Produto existente recebe um segundo preço sem exigir marca.
 - [ ] Filtro `A comprar` mostra pendentes e parciais e não muda a soma.
-- [ ] Confirmar preço não altera a ordem visual dos itens.
+- [ ] Confirmar preço move o item para o grupo de itens com preço, preservando a ordem original dentro de cada grupo.
 - [ ] Total continua visível ao rolar lista longa.
 - [ ] Nenhum controle crítico fica inacessível com o teclado aberto.
 - [ ] Revisão final exibe total, diferença opcional de orçamento e de caixa, e pendências.

@@ -19,7 +19,7 @@ Este documento registra *o que decidimos* e separa essas decisões de propostas 
 | D-008 | Preço confirmado e salvo entra imediatamente no total | Total acumulado é o propósito principal |
 | D-009 | Orçamento por lista é opcional; excedê-lo não bloqueia | Informa saldo/excedente, sem impor restrições |
 | D-010 | Total da compra fica sempre visível na tela principal | Consulta rápida a qualquer momento |
-| D-011 | A tela principal mantém a ordem original dos produtos | Interface previsível; sem itens "pulando" |
+| D-011 | **Revisada:** na compra ativa, itens sem preço são priorizados no topo e itens com preço abaixo, mantendo a ordem original (`sortOrder`) dentro de cada grupo | Facilita encontrar o que ainda falta precificar sem embaralhar cada grupo (originalmente previa ordem fixa única) |
 | D-012 | Filtro `A comprar` mostra pendentes e parciais, sem alterar total | Foco sem perda do contexto financeiro |
 | D-013 | Formulário compacto com Produto, Quantidade e Preço juntos | Menos navegação e toques |
 | D-014 | Toque no item abre detalhes e ação `Adicionar outro preço` | Evita criar produtos duplicados por marca |
@@ -52,7 +52,7 @@ Este documento registra *o que decidimos* e separa essas decisões de propostas 
 | P-003 | SQLite com `sqflite` — adotado na F1-02 | Banco/migração inicial testados em Windows/Android; detalhes na seção 8 |
 | P-004 | `int` em centavos e conversor pt-BR — adotado em F3-01 | BigInt verifica intermediários; int64 continua no domínio/persistência |
 | P-005 | Navegação com `Navigator` no início | Avaliar `go_router` só se rotas realmente demandarem |
-| P-006 | Soft delete adotado no armazenamento F2-02; possibilidade de desfazer ainda proposta | Remoção preserva dados; UX, ocultação e desfazer continuam para tarefas posteriores |
+| P-006 | Soft delete adotado no armazenamento F2-02 e Desfazer por 5 s adotado na F4 | Remoção lógica com `removeItemForUndo`/`restoreRemovedItem` e timer de 5 s enquanto permanece na tela (D-032) |
 
 **Recomendação:** essas propostas constam em `ARCHITECTURE.md`; confirmar durante Fase 0/1 e atualizar status aqui, sem adicionar bibliotecas por hábito.
 
@@ -66,7 +66,7 @@ Este documento registra *o que decidimos* e separa essas decisões de propostas 
 | Q-004 | **Resolvida em 10/11/2026:** 5 segundos, sair da tela encerra. D-032 | F4 | Recuperação de erro |
 | Q-005 | É permitido apagar do aparelho uma lista histórica finalizada? Em caso positivo, qual confirmação? | Antes de F6 | Exclusão vs. imutabilidade |
 | Q-006 | **Resolvida em 10/11/2026:** seguir sistema inicialmente e persistir escolha. D-033 | F4-05 | Preferência visual |
-| Q-007 | Exportação `.xlsx` de uma compra finalizada aprovada para F8-01. Backup com restauração e exigência para lançamento público permanecem abertos. | Antes do release para público mais amplo | Risco de perda de dados por desinstalação/aparelho |
+| Q-007 | Exportação `.xlsx` de compra finalizada e importação de lista `.xlsx` (com planilha modelo) implementadas. Backup completo com restauração e exigência para lançamento público permanecem abertos. | Antes do release para público mais amplo | Risco de perda de dados por desinstalação/aparelho |
 
 **Como resolver:** registrar opção escolhida, justificativa, efeito em `SPEC.md`, `DESIGN.md`, `TESTING.md`, testes novos e eventuais migrações. O agente de desenvolvimento não deve transformar uma pergunta aberta em regra sem antes documentar a hipótese e apresentar a alternativa.
 
@@ -100,8 +100,6 @@ Documentos e testes atualizados: ...
 - **P-003/P-004/P-005/P-006 e questões Q-001 a Q-005/Q-007:** não resolvidas nesta entrega. Não houve mudança de regra de negócio, esquema ou migração de banco.
 - Tokens visuais de `DESIGN.md` foram usados nos temas. Cores de inicialização Android têm recursos dia/noite próprios porque são exibidas antes de o Flutter desenhar a tela. Inspeção física de contraste/OLED permanece pendente.
 
-Evidências, limitações e instruções didáticas: `PHASE_0_REPORT.md`.
-
 ## 7. Registro técnico F1-01 — 09/11/2026
 
 - `ShoppingList` é um modelo Dart puro, com todos os campos da seção 5 de `ARCHITECTURE.md`, sem serialização, SQL, métodos de finalizar/reabrir ou `copyWith` genérico. Campos `final` e valores imutáveis impedem alterar a instância. Isso não substitui a futura proteção transacional do repositório.
@@ -112,7 +110,7 @@ Evidências, limitações e instruções didáticas: `PHASE_0_REPORT.md`.
 - Valores presentes são `int` em centavos não negativos; ausentes permanecem `null`. Zero de orçamento, total agregado ou caixa é representável sem equivaler à ausência. Um total zero pode representar finalização com todos os itens pendentes, permitida pelo produto. Isso **não resolve Q-001** sobre preço zero de uma entrada de produto, nem define limites de entrada/overflow da F3.
 - Orçamento não bloqueia o estado e valor cobrado não é obrigado a igualar o total calculado, conforme D-009/D-019/D-020. O modelo não calcula nem corrige esses valores.
 
-Nenhuma regra aprovada foi substituída. Não há migração nem alteração de dados existentes. Q-001 a Q-007 continuam abertas nos seus momentos previstos. Evidência: `PHASE_1_REPORT.md` e seção 13 de `TESTING.md`.
+Nenhuma regra aprovada foi substituída. Não há migração nem alteração de dados existentes. Q-001 a Q-007 continuam abertas nos seus momentos previstos. Evidência: seção 13 de `TESTING.md`.
 
 ## 8. Registro técnico F1-02 — 09/11/2026
 
@@ -126,7 +124,7 @@ Nenhuma regra aprovada foi substituída. Não há migração nem alteração de 
 - **Imutabilidade investigada:** o CHECK de estado valida representação, não bloqueia toda alteração em registro finalizado. F1-03 deve condicionar gravações de lista ativa a `status = 'active'`, verificando linhas afetadas e estado dentro da transação; a implementação/testes completos de finalização/concorrência permanecem na F5. Não foi imposto trigger de exclusão histórica, pois Q-005 continua aberta.
 - Testes criam apenas fixtures próprias; a limpeza resolve os caminhos, verifica raiz/prefixo e exclui exclusivamente a pasta temporária criada pelo teste. O banco normal `market_list.db` não foi usado nem limpo pelos testes.
 
-Referência de testes FFI: [documentação do pacote](https://pub.dev/packages/sqflite_common_ffi). Q-001 a Q-007 permanecem abertas. Os reforços de esquema concretizam o modelo F1-01; nenhuma regra de negócio aprovada foi substituída. Detalhes de compatibilidade e execução em `PHASE_1_REPORT.md`.
+Referência de testes FFI: [documentação do pacote](https://pub.dev/packages/sqflite_common_ffi). Q-001 a Q-007 permanecem abertas. Os reforços de esquema concretizam o modelo F1-01; nenhuma regra de negócio aprovada foi substituída.
 
 ## 9. Registro técnico F1-03 — 09/11/2026
 
@@ -141,7 +139,7 @@ Referência de testes FFI: [documentação do pacote](https://pub.dev/packages/s
 - A migração v1 e a versão do banco permaneceram intactas. Leitura de dado inválido falha de forma explícita e preserva o arquivo, sem ocultar linhas como se não existissem. Não há atualização de dados legados nesta tarefa.
 - **Limite da idempotência:** o chamador deve manter o ID enquanto uma inclusão está pendente e usar novo ID para uma nova inclusão. Repetições com IDs diferentes não podem ser distinguidas de inclusões legítimas. IDs removidos não devem ser reutilizados; não foi introduzido log/tombstone de operações. Bloqueio de botão e preservação de input ficarão no ViewModel/tela F1-04.
 
-As três operações disponíveis recusam alterações em listas finalizadas conforme seu contrato: criar não reabre, listagem ativa não as expõe e remoção recusa. Não existem ainda métodos de editar produtos/preços/finalizar; a cobertura completa CT-046/F5 dependerá dessas operações. Q-001 a Q-007 continuam abertas. Resultados e didática em `PHASE_1_REPORT.md`.
+As três operações disponíveis recusam alterações em listas finalizadas conforme seu contrato: criar não reabre, listagem ativa não as expõe e remoção recusa. Não existem ainda métodos de editar produtos/preços/finalizar; a cobertura completa CT-046/F5 dependerá dessas operações. Q-001 a Q-007 continuam abertas.
 
 **Execução de integração e dados:** o log detalhado desta tarefa revelou que Flutter 3.47.9 executa uninstall por padrão ao encerrar a integração. Isso é implementado em `packages/flutter_tools/lib/src/commands/test.dart` (opção uninstall padrão true) e `src/test/integration_test_device.dart` (limpeza final). A partir desta descoberta, os comandos recomendados usam `--no-uninstall`, suportado pelo SDK instalado. A flag não dispensa o isolamento dos arquivos de teste nem a restauração do APK normal; evita que a limpeza do runner apague o armazenamento do pacote. Nesta etapa a interface ainda não gravava listas/banco normal. Os registros antigos de `install -r` descrevem a restauração manual, não provam ausência de uninstall automático durante a integração.
 
@@ -158,7 +156,7 @@ As três operações disponíveis recusam alterações em listas finalizadas con
 - O teste real confirmou restauração dos estados anteriores e reconexão da rede padrão. Capturas e JSON ficam em build, ignorados pelo Git. Não foi adicionada dependência Python externa nem funcionalidade de rede ao aplicativo.
 - Interrupção do runner permanece sem causa comprovada. O diagnóstico `--no-dds` produziu erro de stream do comparador golden do SDK e foi descartado; a suíte passou com DDS normal e expectativas intactas. Não se atualizou nem alterou o SDK para mascarar o problema.
 
-Nenhuma regra de compra/preço foi alterada; Q-001 a Q-007 seguem abertas para suas fases. Evidência de encerramento da Fase 1 em `PHASE_1_REPORT.md` e seções 16/17 de `TESTING.md`.
+Nenhuma regra de compra/preço foi alterada; Q-001 a Q-007 seguem abertas para suas fases. Evidência de encerramento da Fase 1 nas seções 16/17 de `TESTING.md`.
 
 ## 11. Registro técnico F2-01 — 10/11/2026
 
@@ -169,7 +167,7 @@ Nenhuma regra de compra/preço foi alterada; Q-001 a Q-007 seguem abertas para s
 - `removedAt?` é somente representação prevista na arquitetura, normalizada em UTC e sem apagar os demais campos. Não há método de remover/desfazer nem política nova para Q-004; não se presume estado comprado/pendente a partir do modelo.
 - Esquema/versão v1 e dados existentes não mudaram. A futura tabela de itens exigirá migração incremental e testes de preservação na F2-02. Q-001 a Q-007 continuam abertas.
 
-Execução e aprendizado: `PHASE_2_REPORT.md` e seção 18 de `TESTING.md`. Orientação do usuário registrada em TASKS: um commit/envio ao GitHub por tarefa concluída a partir desta.
+Execução: seção 18 de `TESTING.md`. Orientação do usuário registrada em TASKS: um commit/envio ao GitHub por tarefa concluída a partir desta.
 
 ## 12. Registro técnico F2-02 — 10/11/2026
 
@@ -249,4 +247,11 @@ A finalização grava status, data, total calculado e caixa em uma única atuali
 
 O usuário aprovou uma planilha `.xlsx` por compra finalizada para uso no Excel e no Google Planilhas. O resumo usa o total persistido da compra. Itens removidos ficam fora da planilha, como no Histórico. Um produto com múltiplas entradas mantém o mesmo número de item em cada linha. A quantidade planejada repetida é um atributo do item. O subtotal é por entrada e pode ser somado sem contagem dupla. Cada produto pendente aparece uma vez, com os campos de compra vazios.
 
-Valores usuais saem como números em reais, com formatação de moeda. O Excel preserva até 15 dígitos significativos. Acima de 15 dígitos em centavos ou unidades, a exportação usa texto com o valor exato. A conversão ocorre na saída e o SQLite permanece na versão 3. O compartilhamento usa uma cópia em cache que o Android pode limpar. Uma nova ação de compartilhar também tenta remover cópias temporárias com mais de 24 horas. Importação e restauração de banco continuam em aberto.
+Valores usuais saem como números em reais, com formatação de moeda. O Excel preserva até 15 dígitos significativos. Acima de 15 dígitos em centavos ou unidades, a exportação usa texto com o valor exato. A conversão ocorre na saída e o SQLite permanece na versão 3. O compartilhamento usa uma cópia em cache que o Android pode limpar. Uma nova ação de compartilhar também tenta remover cópias temporárias com mais de 24 horas. Backup e restauração completos de banco continuam em aberto.
+
+## Evoluções pós-F8 implementadas no código
+
+- **Priorização de itens sem preço (revisão de D-011):** `ShoppingItemsViewModel._acceptCalculation` agrupa itens sem entrada de preço antes dos itens com preço em `Todos` e `A comprar`, preservando `sortOrder` dentro de cada grupo.
+- **Busca inline e edição de orçamento na compra ativa:** `ShoppingScreen` inclui busca por nome (normalizando maiúsculas e acentos pt-BR) combinável com os filtros e edição/remoção do orçamento via `EditBudgetDialog` (`ShoppingRepository.updateListBudget`).
+- **Entrada monetária com ponto decimal:** `DecimalDotToCommaFormatter` converte automaticamente um único ponto digitado para vírgula em campos de orçamento, preço e caixa; múltiplos pontos são preservados para que a validação estrita oriente o usuário.
+- **Importação de lista `.xlsx` e planilha modelo:** `ShoppingListsScreen` oferece importação de `.xlsx` (parsing em isolate via `compute`, deduplicação de linhas consecutivas com mesmo número de item exportadas pelo app e contagem de quantidades inválidas ignoradas) e exportação da planilha modelo `MarketList-modelo.xlsx` pelo mesmo `MethodChannel` Android (`pick`/`save`/`share`). Na persistência, `ShoppingListsViewModel.saveImportedList` cria a lista e insere os itens sequencialmente, removendo a lista ativa criada em caso de falha.

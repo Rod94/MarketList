@@ -25,6 +25,7 @@ Aplicativo simples para preparar uma lista em casa, registrar os preços conform
 - Consultar listas, editar seu conteúdo enquanto estiver em andamento e remover uma lista.
 - Persistir listas e alterações confirmadas, inclusive sem internet.
 - Ao finalizar, registrar data de conclusão e total da compra.
+- **Pós-MVP (RF-01a):** criar uma nova lista ativa importando uma planilha `.xlsx` (com prévia editável de nome e orçamento sugeridos, deduplicação de múltiplas entradas consecutivas exportadas pelo próprio app e aviso de quantidades inválidas ignoradas) e gerar/salvar/compartilhar uma planilha modelo `.xlsx` (`MarketList-modelo.xlsx`).
 
 ### RF-02 — Produtos planejados
 - Adicionar e remover itens por nome.
@@ -58,7 +59,7 @@ Aplicativo simples para preparar uma lista em casa, registrar os preços conform
 ### RF-06 — Total e orçamento
 - Exibir o **total registrado** sempre visível durante o uso da lista, inclusive ao rolar uma lista longa.
 - Atualizar o total imediatamente ao adicionar, alterar ou remover preços/entradas/itens.
-- O **orçamento é opcional** por lista.
+- O **orçamento é opcional** por lista e pode ser definido, editado ou removido também durante a compra em andamento.
 - Quando existir orçamento, mostrar gasto atual e saldo restante (ou valor excedido).
 - Se excedido, apenas alertar; jamais bloquear novos registros ou finalização.
 
@@ -97,8 +98,8 @@ Aplicativo simples para preparar uma lista em casa, registrar os preços conform
 - Formulário compacto ao tocar em `+`: nome, quantidade opcional e preço opcional aparecem juntos, sem marca ou fotografia obrigatórias.
 - Tocar num produto existente abre suas entradas de preço; o botão **Adicionar outro preço** insere uma segunda entrada no mesmo item.
 - Ao confirmar uma entrada de preço, incluir seu valor imediatamente no total da compra; durante a digitação, mostrar apenas uma prévia do subtotal.
-- Produtos não mudam de lugar ao serem comprados; preservar a ordem original de cadastro.
-- Filtro **Todos** mostra todos os itens não removidos; **A comprar** mostra pendentes e parcialmente comprados. A seleção do filtro não altera o total.
+- Itens **sem entrada de preço** são priorizados no topo e itens **com preço** aparecem abaixo (tanto em **Todos** quanto em **A comprar**), preservando a ordem original de cadastro dentro de cada grupo.
+- Filtro **Todos** mostra todos os itens não removidos; **A comprar** mostra pendentes, parcialmente comprados e quantidades não confirmadas. Há também **busca inline por nome** na lista ativa (insensível a maiúsculas e acentos). Nem filtro nem busca alteram o total.
 - O total fica sempre visível enquanto a lista rola.
 - Tema claro e modo escuro AMOLED, com fundo principal preto verdadeiro (`#000000`) e excelente contraste e legibilidade.
 
@@ -125,7 +126,7 @@ Aplicativo simples para preparar uma lista em casa, registrar os preços conform
 | RN-11 | Preço registrado + confirmado | Atualizar imediatamente o valor total, sem exigir um segundo check de compra |
 | RN-12 | Compra calculada R$ 527,80; caixa cobrou R$ 530,20 | Mostrar diferença R$ 2,40 e preservar ambos no histórico |
 | RN-13 | Finalizar compra completa | Mostrar confirmação final e depois tornar somente leitura |
-| RN-14 | Filtrar `A comprar` | Não reorganizar os itens nem alterar o total |
+| RN-14 | Filtrar `A comprar` ou buscar por nome | Não alterar o total; manter itens sem preço primeiro e a ordem original dentro de cada grupo |
 
 **Nota:** o total representa os valores **registrados** no aplicativo. Se algum produto não foi lançado ou houver descontos/encargos não informados, o valor do caixa poderá diferir.
 
@@ -148,7 +149,7 @@ As regras de apresentação e de persistência estão detalhadas em `DESIGN.md` 
 - Finalização com pendências ou compra parcial apenas avisa e oferece escolha.
 - Histórico preserva as condições, preços e eventual valor do caixa de cada compra realizada, em somente leitura.
 - A confirmação final sempre mostra o total e permite revisar antes de tornar a lista somente leitura.
-- Produtos mantêm a ordem original, filtros não alteram o total e o modo AMOLED usa preto verdadeiro.
+- Produtos priorizam itens sem preço no topo (preservando a ordem original dentro de cada grupo), filtros e busca não alteram o total e o modo AMOLED usa preto verdadeiro.
 - Jornada principal funciona offline e mantém informações após reinicialização.
 
 ## 7. Qualidade e estratégia de testes
@@ -174,18 +175,17 @@ As regras de apresentação e de persistência estão detalhadas em `DESIGN.md` 
 
 - MVP em Flutter/Dart, APK Android, com compatibilidade futura com iOS.
 - Banco SQLite local e funcionamento sem internet.
-- Interface compacta, AMOLED preto verdadeiro, total fixo, itens na ordem de inclusão e filtro `A comprar`.
+- Interface compacta, AMOLED preto verdadeiro, total fixo, priorização de itens sem preço (ordem preservada em cada grupo), filtro `A comprar` e busca inline na lista.
 - Confirmação final sempre visível, com total, pendências, orçamento opcional e valor opcional do caixa.
 - Histórico após a finalização **somente leitura**.
 - Sem campo de marca obrigatório.
+- Desfazer remoção por 5 segundos enquanto permanece na tela (D-032), nomes duplicados permitidos sem interrupção (D-031) e estado `Quantidade não confirmada` para valor direto em item planejado (D-030).
 
 **Ainda a validar:**
 
-1. Ao remover um produto durante a compra, quanto tempo a interface oferece **Desfazer**? (O item sai imediatamente do total.)
-2. Quando se digita um nome igual a produto existente, oferecer reaproveitar o item sem bloquear duplicatas legítimas.
-3. Se houver preço direto em um item com quantidade planejada, como apresentar que a quantidade comprada não foi confirmada?
-4. Atalho para duplicar lista anterior: adiar para evolução após MVP.
-5. Backup com restauração: analisar separadamente da exportação de planilha, considerando perda em desinstalação ou troca de aparelho.
+1. Atalho para duplicar lista anterior: adiar para evolução após MVP.
+2. Backup com restauração completa: analisar separadamente da exportação/importação de planilhas, considerando perda em desinstalação ou troca de aparelho.
+3. Exclusão de listas históricas finalizadas (Q-005).
 
 ## 10. Documentação complementar e fluxo
 
@@ -196,4 +196,4 @@ As regras de apresentação e de persistência estão detalhadas em `DESIGN.md` 
 - `TASKS.md`: entregas pequenas e validáveis por fase.
 - `../AGENTS.md`: orientações para o agente de desenvolvimento, incluindo explicações didáticas.
 
-**Progresso de implementação** — As Fases 0 a 7 estão concluídas para o APK de teste Android. Consulte [TASKS.md](TASKS.md) para o estado das entregas e o [relatório da Fase 7](PHASE_7_REPORT.md) para as evidências e os limites da validação.
+**Progresso de implementação** — As Fases 0 a 7 estão concluídas para o APK de teste Android. Consulte [TASKS.md](TASKS.md) para o estado das entregas e [TESTING.md](TESTING.md) para as evidências e os limites da validação.

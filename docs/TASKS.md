@@ -37,7 +37,7 @@
 
 **Explicações didáticas:** `main.dart`, `MaterialApp`, `Scaffold`, `Widget`, `StatelessWidget`, `StatefulWidget`, `pubspec.yaml` e como o Flutter organiza o repositório.
 
-**Evidência da Fase 0:** `PHASE_0_REPORT.md`, incluindo arquivos, comandos, falhas corrigidas, APK, fluxo do estado e exercício opcional. Nenhuma regra de negócio foi alterada; Q-006 continua aberta. Os portões gerais acima são um checklist reutilizável, não uma alegação de SQLite ou funcionalidades futuras prontas.
+**Evidência da Fase 0:** registrada em `TESTING.md`. Nenhuma regra de negócio foi alterada; Q-006 continua aberta. Os portões gerais acima são um checklist reutilizável, não uma alegação de SQLite ou funcionalidades futuras prontas.
 
 ## Fase 1 — Listas persistentes
 
@@ -51,7 +51,7 @@
 | F1-04 | Tela `Minhas listas` e formulário de criação | Fluxo de criação e retorno claros; widget test | **Feito:** nome/orçamento, estados de erro/carga, ID de retry, exclusão confirmada; 23 testes unitários e 13 novos de widget |
 | F1-05 | Abrir lista após fechar/reiniciar em modo avião | Teste de integração com banco real, quando disponível | **Feito:** roteiro ADB no app normal, sem rede padrão, criou lista, force-stop, novo PID, dados recuperados; limpeza restrita e rede/tela restauradas |
 
-**Status real — 09/11/2026:** **Fase 1 concluída.** Testes finais: **105 convencionais aprovados**, **9 de integração Android aprovados** (3 interface + 6 banco/repositório), mais **1 roteiro de reinício offline aprovado** no banco normal do app. Análise sem problemas, 28 arquivos Dart formatados e APK debug instalado. Interrupções do runner e diagnóstico sem DDS incompatível foram registrados; a execução com DDS normal passou sem relaxar expectativas. O teste offline removeu somente a própria lista e restaurou modo avião/Wi-Fi/tela; rede padrão reconectada confirmada. Evidências em `PHASE_1_REPORT.md`.
+**Status real — 09/11/2026:** **Fase 1 concluída.** Testes finais: **105 convencionais aprovados**, **9 de integração Android aprovados** (3 interface + 6 banco/repositório), mais **1 roteiro de reinício offline aprovado** no banco normal do app. Análise sem problemas, 28 arquivos Dart formatados e APK debug instalado. Interrupções do runner e diagnóstico sem DDS incompatível foram registrados; a execução com DDS normal passou sem relaxar expectativas. O teste offline removeu somente a própria lista e restaurou modo avião/Wi-Fi/tela; rede padrão reconectada confirmada. Evidências em `TESTING.md`.
 
 **Critérios:** persistência após reiniciar; erro de gravação não exibe falso sucesso; lista ativa identificada claramente.
 
@@ -69,9 +69,9 @@
 | F2-04 | Ordenação estável por `sortOrder` | Item não muda de posição após edição | **Feito:** comparador puro, carga/cache ordenados e identidade preservada; 5 novos testes, regressão com 181 aprovados |
 | F2-05 | Remoção lógica com redução do conjunto visível | CT-005; base de CT-050 (subtotal depende de F3); `Desfazer` só depois de decisão | **Feito:** remoção confirmada/ocultação, campos mantidos na falha e recarga; 8 novos testes, regressão 189 aprovados, 17 nativos e 1 reinício offline com produtos aprovados |
 
-**Escopo F2-01:** representação dos campos documentados, incluindo origem, posição e data de remoção; nenhum fluxo de ordenação/remoção, CRUD, migração ou tela de produto foi antecipado. CT-006/UX-002 têm cobertura apenas da semântica do modelo. Evidências e explicação: `PHASE_2_REPORT.md`.
+**Escopo F2-01:** representação dos campos documentados, incluindo origem, posição e data de remoção; nenhum fluxo de ordenação/remoção, CRUD, migração ou tela de produto foi antecipado. CT-006/UX-002 têm cobertura apenas da semântica do modelo.
 
-**Escopo F2-02:** persistência e leitura de registros, incluindo os marcados como removidos. O backend atribui/preserva posição porque ela é campo obrigatório do modelo. Formulário, integração visual de ordenação e ocultação de removidos continuam pendentes em F2-03/04/05. CT-005 está coberto na marcação persistida; CT-021 na identidade preservada, sem entradas de compra ainda. A migração mantém a v1 publicada intacta, sem reset nem reescrever listas. Ver resultados/limitações atualizados em `PHASE_2_REPORT.md` e TESTING.
+**Escopo F2-02:** persistência e leitura de registros, incluindo os marcados como removidos. O backend atribui/preserva posição porque ela é campo obrigatório do modelo. Formulário, integração visual de ordenação e ocultação de removidos continuam pendentes em F2-03/04/05. CT-005 está coberto na marcação persistida; CT-021 na identidade preservada, sem entradas de compra ainda. A migração mantém a v1 publicada intacta, sem reset nem reescrever listas. Ver resultados/limitações atualizados em `TESTING.md`.
 
 **Explicações didáticas:** valor opcional (`int?`), formulário, validação, diferença entre estado visual e domínio.
 
@@ -172,7 +172,7 @@
 
 ## Próxima tarefa recomendada ao agente de desenvolvimento
 
-**Fase 7 concluída.** O APK de teste Android e as evidências estão no [relatório da Fase 7](PHASE_7_REPORT.md).
+**Fase 7 concluída.** O APK de teste Android e as evidências estão em [TESTING.md](TESTING.md).
 
 **Estado atual:** Fases 0 a 7 concluídas para o MVP Android. F8-01 entregue no APK de teste 0.2.0+2. O banco de compras está na versão 3. Evidências e limites em [TESTING.md](TESTING.md).
 

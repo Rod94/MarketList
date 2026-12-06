@@ -239,8 +239,6 @@ flutter build apk
 
 **Limitações:** sem build iOS ou release; sem auditoria completa de acessibilidade/OLED, teclado, dados/offline ou banco. Os testes CT/FIN e demais UX de funcionalidades futuras continuam **planejados, não executados**. Não existem regras de domínio nesta fundação; TDD de dinheiro/compra será aplicado na fase correspondente.
 
-Relatório com ambiente, APK, comandos e aprendizado: `PHASE_0_REPORT.md`.
-
 ## 13. Execução F1-01 — 09/11/2026
 
 **Escopo:** modelo Dart puro `ShoppingList`, sem banco, ações de compra ou interface nova. O arquivo de produção não importa Flutter. Os testes usam o runner `flutter_test` já instalado, sem criar dependências adicionais.
@@ -262,8 +260,6 @@ Relatório com ambiente, APK, comandos e aprendizado: `PHASE_0_REPORT.md`.
 - `dart format --output=none --set-exit-if-changed .`: saída 0; **13 arquivos, nenhuma alteração**.
 
 **Limitações:** CT-001 completo (criação na interface e persistência), CT-003, CT-046 e fluxos FIN continuam pendentes. Campos finais são representação de dados, não operação de finalização. Repositório ainda não existe para recusar gravações em listas finalizadas. Não foram repetidos integração Android, build APK nem smoke manual: o modelo ainda não é usado pela interface e nenhuma tela/plataforma/dependência foi alterada. Os resultados Android da seção 12 são evidência histórica da Fase 0. Sem novo APK nesta entrega.
-
-Detalhes, decisões técnicas e exercício: `PHASE_1_REPORT.md`.
 
 ## 14. Execução F1-02 — 09/11/2026
 

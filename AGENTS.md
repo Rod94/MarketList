@@ -41,7 +41,7 @@ Este repositório contém o aplicativo de supermercado Flutter/Dart. O usuário 
 - Converter preços para **inteiros em centavos** antes de calcular; proibir cálculos monetários de domínio baseados em `double`.
 - O total oficial só muda **após confirmar e persistir** a operação; prévias digitadas não entram na soma.
 - Alterar uma entrada substitui o valor, sem duplicá-la; remover entrada/item desconta somente seu subtotal.
-- Itens mantêm posição após compra; `Todos`/`A comprar` são filtros visuais e não recalculam o universo somado.
+- Na compra ativa, itens sem preço são priorizados no topo e itens com preço ficam abaixo, mantendo a ordem original (`sortOrder`) dentro de cada grupo; `Todos`/`A comprar` e busca são filtros visuais e não recalculam o universo somado.
 - Orçamento é opcional e nunca bloqueia.
 - A finalização **sempre** exibe confirmação com total, pendências, parciais, orçamento opcional e valor opcional do caixa.
 - Persistir separadamente total calculado e valor cobrado no caixa; nunca forçar sua igualdade.
