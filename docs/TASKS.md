@@ -5,7 +5,7 @@
 **Data:** 10/11/2026 (plano original: 07/11/2026)
 **Fontes de verdade:** `SPEC.md` (regras), `DESIGN.md` (interação), `ARCHITECTURE.md` (estrutura), `TESTING.md` (casos), `DECISIONS.md` (decisões).
 
-> **Modo de trabalho:** tarefas pequenas, testáveis e com explicação didática. Implementar apenas uma tarefa ou pequena fatia vertical por vez no Codex. Não marcar como concluída sem testes reais e sem explicar o que foi feito.
+> **Modo de trabalho:** tarefas pequenas, testáveis e com explicação didática. Implementar apenas uma tarefa ou pequena fatia vertical por vez com o agente de desenvolvimento. Não marcar como concluída sem testes reais e sem explicar o que foi feito.
 
 **Versionamento autorizado pelo usuário:** a partir da F2-01, concluir e validar cada tarefa pequena, criar seu commit e enviar ao GitHub. Informar hash e resultados reais; não marcar envio como feito se falhar.
 
@@ -170,7 +170,7 @@
 - Publicar versão iOS: novo ciclo de build/teste/distribuição, sem reescrever o domínio.
 - Backup com restauração, exportação de várias listas de uma vez, reconhecimento de código de barras, gráficos e relatórios de preços.
 
-## Próxima tarefa recomendada ao Codex
+## Próxima tarefa recomendada ao agente de desenvolvimento
 
 **Fase 7 concluída.** O APK de teste Android e as evidências estão no [relatório da Fase 7](PHASE_7_REPORT.md).
 

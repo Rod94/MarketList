@@ -1,7 +1,4 @@
 # Miscellaneous
-# Instruções locais de desenvolvimento.
-/AGENTS.md
-
 *.class
 *.log
 *.pyc

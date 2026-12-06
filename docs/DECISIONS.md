@@ -68,7 +68,7 @@ Este documento registra *o que decidimos* e separa essas decisões de propostas 
 | Q-006 | **Resolvida em 10/11/2026:** seguir sistema inicialmente e persistir escolha. D-033 | F4-05 | Preferência visual |
 | Q-007 | Exportação `.xlsx` de uma compra finalizada aprovada para F8-01. Backup com restauração e exigência para lançamento público permanecem abertos. | Antes do release para público mais amplo | Risco de perda de dados por desinstalação/aparelho |
 
-**Como resolver:** registrar opção escolhida, justificativa, efeito em `SPEC.md`, `DESIGN.md`, `TESTING.md`, testes novos e eventuais migrações. O Codex não deve transformar uma pergunta aberta em regra sem antes documentar a hipótese e apresentar a alternativa.
+**Como resolver:** registrar opção escolhida, justificativa, efeito em `SPEC.md`, `DESIGN.md`, `TESTING.md`, testes novos e eventuais migrações. O agente de desenvolvimento não deve transformar uma pergunta aberta em regra sem antes documentar a hipótese e apresentar a alternativa.
 
 ## 4. Fora do MVP
 

@@ -194,6 +194,6 @@ As regras de apresentação e de persistência estão detalhadas em `DESIGN.md` 
 - `DECISIONS.md`: decisões aprovadas, propostas técnicas e questões abertas.
 - `TESTING.md`: catálogo de testes, prioridades e critérios de aceite.
 - `TASKS.md`: entregas pequenas e validáveis por fase.
-- `../AGENTS.md`: orientações para o Codex, incluindo explicações didáticas.
+- `../AGENTS.md`: orientações para o agente de desenvolvimento, incluindo explicações didáticas.
 
 **Progresso de implementação** — As Fases 0 a 7 estão concluídas para o APK de teste Android. Consulte [TASKS.md](TASKS.md) para o estado das entregas e o [relatório da Fase 7](PHASE_7_REPORT.md) para as evidências e os limites da validação.
