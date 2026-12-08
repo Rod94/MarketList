@@ -43,22 +43,16 @@ void main() {
   ) async {
     final repository = FakeShoppingRepository();
     final workbook = Excel.decodeBytes(encodeShoppingListTemplate());
-    workbook['Resumo']
-        .cell(CellIndex.indexByString('B2'))
-        .value = TextCellValue('Compra importada');
-    workbook['Resumo']
-        .cell(CellIndex.indexByString('B3'))
-        .value = DoubleCellValue(250);
+    workbook['Resumo'].cell(CellIndex.indexByString('B2')).value =
+        TextCellValue('Compra importada');
+    workbook['Resumo'].cell(CellIndex.indexByString('B3')).value =
+        DoubleCellValue(250);
     workbook['Itens'].appendRow([
       IntCellValue(1),
       TextCellValue('Arroz'),
       IntCellValue(2),
     ]);
-    workbook['Itens'].appendRow([
-      IntCellValue(2),
-      TextCellValue('Café'),
-      null,
-    ]);
+    workbook['Itens'].appendRow([IntCellValue(2), TextCellValue('Café'), null]);
     final bytes = Uint8List.fromList(workbook.encode()!);
 
     await pumpListsScreen(

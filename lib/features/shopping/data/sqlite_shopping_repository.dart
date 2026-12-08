@@ -609,8 +609,7 @@ final class SqliteShoppingRepository implements ShoppingRepository {
       ShoppingListStatus.finalized.name,
       if (safeToken != null) '%${_escapeLike(safeToken)}%',
     ];
-    final rows = await db.rawQuery(
-      '''
+    final rows = await db.rawQuery('''
       SELECT e.*, l.id AS list_id, l.name AS list_name, l.finalized_at_utc,
              i.name AS product_name, i.sort_order
       FROM shopping_lists l
@@ -618,9 +617,7 @@ final class SqliteShoppingRepository implements ShoppingRepository {
       JOIN purchase_entries e ON e.shopping_item_id = i.id
       $whereClause
       ORDER BY e.id
-    ''',
-      args,
-    );
+    ''', args);
 
     final groups =
         <String, ({Map<String, Object?> row, List<PurchaseEntry> entries})>{};
@@ -653,7 +650,9 @@ final class SqliteShoppingRepository implements ShoppingRepository {
 
   // Caracteres ASCII que não possuem variantes acentuadas em português/latim,
   // seguros para pré-filtrar via LIKE no SQLite sem falsos negativos.
-  static final _nonAccentableRunPattern = RegExp(r'[bdfghjklmpqrstvwxz0-9%_\- ]+');
+  static final _nonAccentableRunPattern = RegExp(
+    r'[bdfghjklmpqrstvwxz0-9%_\- ]+',
+  );
 
   static String? _nonAccentableSearchToken(String normalizedTerm) {
     String? best;

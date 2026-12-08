@@ -92,104 +92,106 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
     canPop: !_exporting,
     child: Scaffold(
       appBar: AppBar(title: const Text('Detalhes da compra')),
-    body: SafeArea(
-      child: FutureBuilder<ShoppingSnapshot>(
-        future: _detail,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(
-              child: CircularProgressIndicator(
-                semanticsLabel: 'Carregando compra finalizada',
-              ),
+      body: SafeArea(
+        child: FutureBuilder<ShoppingSnapshot>(
+          future: _detail,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(
+                child: CircularProgressIndicator(
+                  semanticsLabel: 'Carregando compra finalizada',
+                ),
+              );
+            }
+            final detail = snapshot.data;
+            if (snapshot.error is ShoppingListNotFoundException ||
+                (detail != null &&
+                    detail.list.status != ShoppingListStatus.finalized)) {
+              return const Center(
+                child: Text('Compra finalizada não encontrada.'),
+              );
+            }
+            if (detail == null) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.medium),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Semantics(
+                        liveRegion: true,
+                        child: const Text(
+                          'Não foi possível carregar os detalhes da compra.',
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          setState(() {
+                            _detail = _load();
+                          });
+                        },
+                        child: const Text('Tentar novamente'),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            final items = detail.calculation.items
+                .where(
+                  (summary) => summary.status != ItemPurchaseStatus.removed,
+                )
+                .toList();
+            final labels = MaterialLocalizations.of(context);
+            final date = labels.formatFullDate(
+              detail.list.finalizedAt!.toLocal(),
             );
-          }
-          final detail = snapshot.data;
-          if (snapshot.error is ShoppingListNotFoundException ||
-              (detail != null &&
-                  detail.list.status != ShoppingListStatus.finalized)) {
-            return const Center(
-              child: Text('Compra finalizada não encontrada.'),
-            );
-          }
-          if (detail == null) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.medium),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+            return ListView.separated(
+              padding: const EdgeInsets.all(AppSpacing.medium),
+              itemCount: items.length + 1,
+              separatorBuilder: (_, _) => const Divider(),
+              itemBuilder: (context, index) {
+                if (index > 0) return _HistoryItem(summary: items[index - 1]);
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Semantics(
-                      liveRegion: true,
-                      child: const Text(
-                        'Não foi possível carregar os detalhes da compra.',
+                    Text(
+                      detail.list.name,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    Text('Finalizada em $date'),
+                    const Text('Somente para consulta'),
+                    const SizedBox(height: AppSpacing.medium),
+                    Text(
+                      'Total calculado: ${formatMoneyCents(detail.list.finalizedRegisteredTotalCents!)}',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    if (detail.list.budgetCents case final budget?)
+                      Text('Orçamento: ${formatMoneyCents(budget)}'),
+                    if (detail.list.checkoutPaidCents case final paid?)
+                      Text('Valor pago no caixa: ${formatMoneyCents(paid)}'),
+                    const SizedBox(height: AppSpacing.small),
+                    OutlinedButton.icon(
+                      onPressed: _exporting ? null : () => _export(detail),
+                      icon: const Icon(Icons.table_view_outlined),
+                      label: Text(
+                        _exporting ? 'Exportando…' : 'Exportar planilha',
                       ),
                     ),
-                    TextButton(
-                      onPressed: () {
-                        setState(() {
-                          _detail = _load();
-                        });
-                      },
-                      child: const Text('Tentar novamente'),
-                    ),
+                    if (items.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(top: AppSpacing.medium),
+                        child: Text('Nenhum produto nesta compra.'),
+                      ),
                   ],
-                ),
-              ),
+                );
+              },
             );
-          }
-
-          final items = detail.calculation.items
-              .where((summary) => summary.status != ItemPurchaseStatus.removed)
-              .toList();
-          final labels = MaterialLocalizations.of(context);
-          final date = labels.formatFullDate(
-            detail.list.finalizedAt!.toLocal(),
-          );
-          return ListView.separated(
-            padding: const EdgeInsets.all(AppSpacing.medium),
-            itemCount: items.length + 1,
-            separatorBuilder: (_, _) => const Divider(),
-            itemBuilder: (context, index) {
-              if (index > 0) return _HistoryItem(summary: items[index - 1]);
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    detail.list.name,
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  Text('Finalizada em $date'),
-                  const Text('Somente para consulta'),
-                  const SizedBox(height: AppSpacing.medium),
-                  Text(
-                    'Total calculado: ${formatMoneyCents(detail.list.finalizedRegisteredTotalCents!)}',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  if (detail.list.budgetCents case final budget?)
-                    Text('Orçamento: ${formatMoneyCents(budget)}'),
-                  if (detail.list.checkoutPaidCents case final paid?)
-                    Text('Valor pago no caixa: ${formatMoneyCents(paid)}'),
-                  const SizedBox(height: AppSpacing.small),
-                  OutlinedButton.icon(
-                    onPressed: _exporting ? null : () => _export(detail),
-                    icon: const Icon(Icons.table_view_outlined),
-                    label: Text(
-                      _exporting ? 'Exportando…' : 'Exportar planilha',
-                    ),
-                  ),
-                  if (items.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.only(top: AppSpacing.medium),
-                      child: Text('Nenhum produto nesta compra.'),
-                    ),
-                ],
-              );
-            },
-          );
-        },
+          },
+        ),
       ),
     ),
-  ),
   );
 }
 

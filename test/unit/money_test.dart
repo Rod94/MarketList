@@ -78,15 +78,18 @@ void main() {
     expect(() => checkedMoneyProduct(-1, 100), throwsArgumentError);
     expect(() => checkedMoneyProduct(1, -1), throwsRangeError);
   });
-  test('DecimalDotToCommaFormatter converte ponto decimal único em vírgula', () {
-    const formatter = DecimalDotToCommaFormatter();
-    TextEditingValue apply(String text) => formatter.formatEditUpdate(
-      TextEditingValue.empty,
-      TextEditingValue(text: text),
-    );
-    expect(apply('4.50').text, '4,50');
-    expect(apply('250,00').text, '250,00');
-    expect(apply('1.000,00').text, '1.000,00');
-    expect(apply('1.2.3').text, '1.2.3');
-  });
+  test(
+    'DecimalDotToCommaFormatter converte ponto decimal único em vírgula',
+    () {
+      const formatter = DecimalDotToCommaFormatter();
+      TextEditingValue apply(String text) => formatter.formatEditUpdate(
+        TextEditingValue.empty,
+        TextEditingValue(text: text),
+      );
+      expect(apply('4.50').text, '4,50');
+      expect(apply('250,00').text, '250,00');
+      expect(apply('1.000,00').text, '1.000,00');
+      expect(apply('1.2.3').text, '1.2.3');
+    },
+  );
 }

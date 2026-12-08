@@ -129,9 +129,7 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
               children: [
                 IconButton(
                   tooltip: 'Editar preço ${index + 1}',
-                  onPressed: canEditEntries
-                      ? () => _openPurchase(entry)
-                      : null,
+                  onPressed: canEditEntries ? () => _openPurchase(entry) : null,
                   icon: const Icon(Icons.edit_outlined),
                 ),
                 IconButton(
@@ -252,9 +250,7 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
-                          inputFormatters: const [
-                            DecimalDotToCommaFormatter(),
-                          ],
+                          inputFormatters: const [DecimalDotToCommaFormatter()],
                           textInputAction: TextInputAction.done,
                           onChanged: model.setDraftPrice,
                           onSubmitted: (_) => _save(),

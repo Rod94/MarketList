@@ -211,9 +211,9 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
         ? baseItems
         : baseItems
               .where(
-                (summary) => _normalizeForSearch(
-                  summary.item.name,
-                ).contains(normalizedQuery),
+                (summary) =>
+                    _normalizeForSearch(summary.item.name)
+                        .contains(normalizedQuery),
               )
               .toList(growable: false);
     final screenWidth = MediaQuery.sizeOf(context).width;

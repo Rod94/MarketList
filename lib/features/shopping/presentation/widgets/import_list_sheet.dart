@@ -43,9 +43,9 @@ class _ImportListSheetState extends State<ImportListSheet> {
   }
 
   Future<void> _submit() async {
-    final saved = await context
-        .read<ShoppingListsViewModel>()
-        .saveImportedList(widget.imported.items);
+    final saved = await context.read<ShoppingListsViewModel>().saveImportedList(
+      widget.imported.items,
+    );
     if (saved && mounted) Navigator.of(context).pop(true);
   }
 
@@ -73,10 +73,7 @@ class _ImportListSheetState extends State<ImportListSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        'Importar lista',
-                        style: theme.textTheme.titleLarge,
-                      ),
+                      Text('Importar lista', style: theme.textTheme.titleLarge),
                       const SizedBox(height: AppSpacing.medium),
                       TextField(
                         key: const ValueKey('import-list-name'),
@@ -191,9 +188,7 @@ class _ImportListSheetState extends State<ImportListSheet> {
                         key: const ValueKey('confirm-import'),
                         onPressed: viewModel.isSaving ? null : _submit,
                         child: Text(
-                          viewModel.isSaving
-                              ? 'Importando…'
-                              : 'Importar lista',
+                          viewModel.isSaving ? 'Importando…' : 'Importar lista',
                         ),
                       ),
                     ),

@@ -51,12 +51,10 @@ void main() {
 
   test('importa planilha modelo preenchida com nome, orçamento e itens', () {
     final workbook = Excel.decodeBytes(encodeShoppingListTemplate());
-    workbook['Resumo']
-        .cell(CellIndex.indexByString('B2'))
-        .value = TextCellValue('Compra da semana');
-    workbook['Resumo']
-        .cell(CellIndex.indexByString('B3'))
-        .value = DoubleCellValue(350.5);
+    workbook['Resumo'].cell(CellIndex.indexByString('B2')).value =
+        TextCellValue('Compra da semana');
+    workbook['Resumo'].cell(CellIndex.indexByString('B3')).value =
+        DoubleCellValue(350.5);
     workbook['Itens'].appendRow([
       IntCellValue(1),
       TextCellValue('Arroz 5 kg'),
@@ -154,25 +152,28 @@ void main() {
     expect(imported.items[1].plannedQuantity, isNull);
   });
 
-  test('importa planilha simples de 1 aba sem cabeçalho usando nome do arquivo', () {
-    final workbook = Excel.createExcel();
-    final sheet = workbook['Sheet1'];
-    sheet.appendRow([TextCellValue('Leite'), IntCellValue(6)]);
-    sheet.appendRow([TextCellValue('Pão')]);
+  test(
+    'importa planilha simples de 1 aba sem cabeçalho usando nome do arquivo',
+    () {
+      final workbook = Excel.createExcel();
+      final sheet = workbook['Sheet1'];
+      sheet.appendRow([TextCellValue('Leite'), IntCellValue(6)]);
+      sheet.appendRow([TextCellValue('Pão')]);
 
-    final imported = parseShoppingListSpreadsheet(
-      Uint8List.fromList(workbook.encode()!),
-      fileName: 'Churrasco.xlsx',
-    );
+      final imported = parseShoppingListSpreadsheet(
+        Uint8List.fromList(workbook.encode()!),
+        fileName: 'Churrasco.xlsx',
+      );
 
-    expect(imported.suggestedName, 'Churrasco');
-    expect(imported.suggestedBudgetCents, isNull);
-    expect(imported.items, hasLength(2));
-    expect(imported.items[0].name, 'Leite');
-    expect(imported.items[0].plannedQuantity, 6);
-    expect(imported.items[1].name, 'Pão');
-    expect(imported.items[1].plannedQuantity, isNull);
-  });
+      expect(imported.suggestedName, 'Churrasco');
+      expect(imported.suggestedBudgetCents, isNull);
+      expect(imported.items, hasLength(2));
+      expect(imported.items[0].name, 'Leite');
+      expect(imported.items[0].plannedQuantity, 6);
+      expect(imported.items[1].name, 'Pão');
+      expect(imported.items[1].plannedQuantity, isNull);
+    },
+  );
 
   test('recusa arquivo inválido ou planilha sem produtos', () {
     expect(

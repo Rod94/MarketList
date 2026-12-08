@@ -7,10 +7,7 @@ import '../presentation/item_quantity_input.dart';
 import '../presentation/list_budget_input.dart';
 
 final class ImportedShoppingItem {
-  const ImportedShoppingItem({
-    required this.name,
-    this.plannedQuantity,
-  });
+  const ImportedShoppingItem({required this.name, this.plannedQuantity});
 
   final String name;
   final int? plannedQuantity;

@@ -176,8 +176,7 @@ class ShoppingListsViewModel extends ChangeNotifier {
       _resetDraft();
       return true;
     } on ShoppingListCreationConflict {
-      _saveError =
-          'Esta criação já foi salva com outros dados. Cancele e atualize as listas antes de tentar novamente.';
+      _saveError = 'Esta criação já foi salva com outros dados. Cancele e atualize as listas antes de tentar novamente.';
       return false;
     } on FinalizedShoppingListException {
       _saveError =
@@ -190,8 +189,7 @@ class ShoppingListsViewModel extends ChangeNotifier {
         } catch (_) {}
         _pendingCreationId = null;
       }
-      _saveError =
-          'Não foi possível importar a lista. Seus campos foram mantidos. Tente novamente.';
+      _saveError = 'Não foi possível importar a lista. Seus campos foram mantidos. Tente novamente.';
       return false;
     } finally {
       _isSaving = false;

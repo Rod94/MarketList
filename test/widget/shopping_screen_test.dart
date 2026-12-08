@@ -734,66 +734,67 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('prioriza itens sem valor no topo e coloca itens com valor embaixo', (
-    tester,
-  ) async {
-    repository.items.addAll([
-      ShoppingItem(
-        id: 'p1',
-        shoppingListId: list.id,
-        name: 'Leite',
-        origin: ShoppingItemOrigin.planned,
-        sortOrder: 0,
-        plannedQuantity: 2,
-      ),
-      ShoppingItem(
-        id: 'p2',
-        shoppingListId: list.id,
-        name: 'Arroz',
-        origin: ShoppingItemOrigin.planned,
-        sortOrder: 1,
-      ),
-      ShoppingItem(
-        id: 'p3',
-        shoppingListId: list.id,
-        name: 'Feijão',
-        origin: ShoppingItemOrigin.planned,
-        sortOrder: 2,
-        plannedQuantity: 3,
-      ),
-      ShoppingItem(
-        id: 'p4',
-        shoppingListId: list.id,
-        name: 'Café',
-        origin: ShoppingItemOrigin.planned,
-        sortOrder: 3,
-      ),
-    ]);
-    repository.entries.addAll([
-      PurchaseEntry(
-        id: 'e1',
-        shoppingItemId: 'p1',
-        quantity: 2,
-        unitPriceCents: 500,
-      ),
-      PurchaseEntry(
-        id: 'e2',
-        shoppingItemId: 'p3',
-        quantity: 1,
-        unitPriceCents: 800,
-      ),
-    ]);
+  testWidgets(
+    'prioriza itens sem valor no topo e coloca itens com valor embaixo',
+    (tester) async {
+      repository.items.addAll([
+        ShoppingItem(
+          id: 'p1',
+          shoppingListId: list.id,
+          name: 'Leite',
+          origin: ShoppingItemOrigin.planned,
+          sortOrder: 0,
+          plannedQuantity: 2,
+        ),
+        ShoppingItem(
+          id: 'p2',
+          shoppingListId: list.id,
+          name: 'Arroz',
+          origin: ShoppingItemOrigin.planned,
+          sortOrder: 1,
+        ),
+        ShoppingItem(
+          id: 'p3',
+          shoppingListId: list.id,
+          name: 'Feijão',
+          origin: ShoppingItemOrigin.planned,
+          sortOrder: 2,
+          plannedQuantity: 3,
+        ),
+        ShoppingItem(
+          id: 'p4',
+          shoppingListId: list.id,
+          name: 'Café',
+          origin: ShoppingItemOrigin.planned,
+          sortOrder: 3,
+        ),
+      ]);
+      repository.entries.addAll([
+        PurchaseEntry(
+          id: 'e1',
+          shoppingItemId: 'p1',
+          quantity: 2,
+          unitPriceCents: 500,
+        ),
+        PurchaseEntry(
+          id: 'e2',
+          shoppingItemId: 'p3',
+          quantity: 1,
+          unitPriceCents: 800,
+        ),
+      ]);
 
-    await open(tester);
+      await open(tester);
 
-    // Sem valor (Arroz, Café) devem vir antes dos com valor (Leite, Feijão parcial).
-    final positions = [
-      for (final name in ['Arroz', 'Café', 'Leite', 'Feijão'])
-        tester.getTopLeft(find.text(name)).dy,
-    ];
-    expect(positions, orderedEquals([...positions]..sort()));
-    expect(positions.toSet(), hasLength(4));
-  });
+      // Sem valor (Arroz, Café) devem vir antes dos com valor (Leite, Feijão parcial).
+      final positions = [
+        for (final name in ['Arroz', 'Café', 'Leite', 'Feijão'])
+          tester.getTopLeft(find.text(name)).dy,
+      ];
+      expect(positions, orderedEquals([...positions]..sort()));
+      expect(positions.toSet(), hasLength(4));
+    },
+  );
 
   testWidgets('lupa abre busca na lista com filtro sem acento e limpeza', (
     tester,
