@@ -2,14 +2,15 @@
 
 Este repositório contém o aplicativo de supermercado Flutter/Dart. O usuário quer um aplicativo estável **e** quer aprender como foi construído. Preserve simplicidade, segurança dos dados e explicabilidade.
 
-## 1. Leia antes de implementar
+## 1. Leia sob demanda antes de implementar
 
-1. `docs/SPEC.md` — regras e critérios de produto.
-2. `docs/DESIGN.md` — experiências, acessibilidade e fluxos aprovados.
-3. `docs/ARCHITECTURE.md` — organização das responsabilidades, banco e stack proposta.
-4. `docs/DECISIONS.md` — decisões aprovadas, propostas técnicas e dúvidas abertas.
-5. `docs/TESTING.md` — testes, prioridades e resultados esperados.
-6. `docs/TASKS.md` — tarefa atual e portões de qualidade.
+Use este `AGENTS.md` como mapa inicial e leia **apenas os documentos pertinentes à tarefa** (evite carregar todo `docs/` quando o escopo for restrito):
+
+- **Regras de negócio ou fluxo novo:** `docs/SPEC.md` e decisões relacionadas em `docs/DECISIONS.md`.
+- **Tela, interação, acessibilidade ou tema:** `docs/DESIGN.md`.
+- **Banco, migrações ou camada de dados:** seções de modelo/banco em `docs/ARCHITECTURE.md`.
+- **Casos e critérios de teste:** apenas os IDs/seções aplicáveis em `docs/TESTING.md`.
+- **Estado atual e próximas tarefas:** bloco de estado atual/backlog no topo de `docs/TASKS.md`.
 
 **Hierarquia:** comportamento aprovado em `SPEC.md` e decisões aprovadas em `DECISIONS.md` prevalecem sobre código pré-existente e propostas. Se houver inconsistência, explicar o conflito antes de escolher; não inventar requisito.
 
@@ -76,11 +77,17 @@ Este repositório contém o aplicativo de supermercado Flutter/Dart. O usuário 
 - Antes de marcar uma tarefa como concluída, executar testes aplicáveis e regressão relacionada.
 - Comandos típicos (após instalar/gerar o projeto):
 
+```powershell
+powershell -ExecutionPolicy Bypass -File tool/check.ps1
+```
+
+Ou individualmente / para Android:
+
 ```bash
 dart format .
 flutter analyze
 flutter test
-flutter test integration_test
+flutter test integration_test --no-uninstall
 flutter build apk
 ```
 
@@ -138,3 +145,9 @@ Próxima tarefa pequena sugerida: ...
 ## Armadilhas Conhecidas (Gotchas)
 
 <!-- Registrar aqui, em uma linha por item, qualquer erro recorrente de ambiente, sintaxe ou padrão descoberto durante o projeto. -->
+- `flutter test integration_test` faz `uninstall` por padrão no Android e apaga o banco local do app; sempre passar `--no-uninstall`.
+- `onCreate`/`onUpgrade` do `sqflite` já executam dentro de uma transação; nunca abrir `db.transaction()` aninhada neles.
+- A preferência de tema fica em um segundo banco SQLite (`market_list_settings.db` via `ThemePreferenceStore`), separado de `market_list.db`.
+- Exportação e importação `.xlsx` no Android passam pelo `MethodChannel('br.com.rodolpho.marketlist/history_export')` (`save`, `share`, `pick`) e usam `compute` em isolate.
+- O ambiente de desenvolvimento usa Windows PowerShell 5.1: não encadear comandos com `&&`/`||`; usar `;` e verificar `$LASTEXITCODE`.
+- Se `flutter`/`dart` não estiverem no `PATH` do shell, o caminho do SDK local está em `android/local.properties` (`flutter.sdk`); `tool/check.ps1` adiciona `<flutter.sdk>\bin` automaticamente.

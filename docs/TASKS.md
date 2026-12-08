@@ -1,11 +1,17 @@
 # TASKS.md — Plano incremental de desenvolvimento
 
-**Versão:** 1.6 — Fases 0/1/2 concluídas; F3-01 a F3-06 concluídas
+**Estado atual (08/12/2026):**
+- **Concluído:** MVP Android (Fases 0 a 7), exportação `.xlsx` de compra finalizada (`F8-01`) e evoluções pós-F8 (busca inline na lista ativa, priorização de itens sem preço, edição/remoção de orçamento durante a compra, `DecimalDotToCommaFormatter`, importação de lista `.xlsx` e geração de planilha modelo). Banco de compras na versão 3 (`market_list.db`) + preferências em `market_list_settings.db`.
+- **Backlog / melhorias opcionais (escolher 1 item por vez):**
+  - Tornar `ShoppingListsViewModel.saveImportedList` atômico em uma única transação SQLite no repositório (hoje insere itens em chamadas sequenciais com rollback por `removeActiveList`).
+  - Decidir e implementar política de exclusão de listas históricas finalizadas (`Q-005`).
+  - Avaliar atalho para duplicar lista anterior (`CT-042`).
+  - Avaliar backup e restauração completa do banco (`Q-007`).
+  - Ciclo de build e validação iOS em macOS/Xcode.
 
-**Data:** 10/11/2026 (plano original: 07/11/2026)
 **Fontes de verdade:** `SPEC.md` (regras), `DESIGN.md` (interação), `ARCHITECTURE.md` (estrutura), `TESTING.md` (casos), `DECISIONS.md` (decisões).
 
-> **Modo de trabalho:** tarefas pequenas, testáveis e com explicação didática. Implementar apenas uma tarefa ou pequena fatia vertical por vez com o agente de desenvolvimento. Não marcar como concluída sem testes reais e sem explicar o que foi feito.
+> **Modo de trabalho:** tarefas pequenas, testáveis e com explicação calibrada ao escopo. Implementar apenas uma tarefa ou pequena fatia vertical por vez com o agente de desenvolvimento. Não marcar como concluída sem testes reais.
 
 **Versionamento autorizado pelo usuário:** a partir da F2-01, concluir e validar cada tarefa pequena, criar seu commit e enviar ao GitHub. Informar hash e resultados reais; não marcar envio como feito se falhar.
 
